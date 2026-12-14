@@ -9,6 +9,8 @@ Datenbank: keine Änderung
   * A full inventory number or serial number opens the item at once (`OK-12` does not list `OK-112`); a partial number lists the matching items to choose from. The header shows the item's serial numbers, number of rentals, pieces out now and problems reported, with a link to the inventory item.
   * Rentals are booked per item, not per device: for an item with several devices the history covers them together.
   * *Alle Ausleihen*: the search also finds a rental by the inventory number of one of its items.
+* **ok_tools: link to the developer**
+  * "Entwickelt von denken360" links to https://denken360.de (new tab): in the admin sidebar under the version, in the footer of the classic admin and at the bottom of the pages users see (start page, dashboard, profile, privacy, …).
 
 
 2026-12-10 (Version 4.94.1)

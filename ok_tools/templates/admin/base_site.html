@@ -6,6 +6,8 @@
 
 {% block userlinks %}{% notifications_badge %}{{ block.super }}{% endblock %}
 
+{% block footer %}<div id="ok-developer-footer" style="padding:10px 40px;font-size:12px;">{% include "ok_tools/_developer_credit.html" %}</div>{% endblock %}
+
 {% block title %} {{ OK_NAME_SHORT}} | {% translate 'Administration interface' %} {% endblock %}
 
 {% block extrahead %}

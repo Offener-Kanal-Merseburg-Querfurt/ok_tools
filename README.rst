@@ -204,6 +204,7 @@ Features
     optional), test mail to oneself, render again per person, who opened it; dashboard banner in a chosen period;
     subject and text of the mail editable with placeholders; next year only the year is changed
 
+- **Developer credit** - "Entwickelt von denken360" links to https://denken360.de in the admin sidebar, the classic admin footer and below the user pages (``ok_tools/templates/ok_tools/_developer_credit.html``)
 - **Manual (Handbuch)** - In-app manual for the staff (menu "Help") with the chapters "Inventar und Ausleihe" and "Einstellungen für Administratoren"; chapters show the release they were checked against and note when the installed version is newer; `python handbuch/aktualitaet.py --bump` confirms chapters whose pages did not change
 - **Version in the admin** - Installed version and commit shown at the bottom of the sidebar
 - **Secret settings** - Passwords, API keys and tokens in settings forms are write-only; the stored value is never shown

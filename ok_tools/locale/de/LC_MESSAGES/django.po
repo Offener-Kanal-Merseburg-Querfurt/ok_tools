@@ -7518,3 +7518,6 @@ msgstr "%(year)s: %(views)s Zuschauer, %(hours)s Std. angesehen"
 
 msgid "Collect media library statistics"
 msgstr "Mediathek-Statistik sammeln"
+
+msgid "Developed by"
+msgstr "Entwickelt von"
