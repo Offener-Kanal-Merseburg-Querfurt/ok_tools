@@ -2305,8 +2305,8 @@ msgid "All"
 msgstr "Alle"
 
 #: rental/templates/rental/list.html:90
-msgid "Search by project, user, rental ID…"
-msgstr "Nach Projekt, Nutzer, Ausleih-ID suchen…"
+msgid "Search by project, user, rental ID, inventory number…"
+msgstr "Nach Projekt, Nutzer, Ausleih-ID, Inventarnummer suchen…"
 
 #: rental/templates/rental/list.html:94
 msgid "All users"
@@ -5019,3 +5019,51 @@ msgstr "Zurück zur Buchung"
 
 msgid "Request"
 msgstr "Anfrage"
+
+msgid "Item history"
+msgstr "Artikelverlauf"
+
+msgid "Every rental, issue and return of one inventory item."
+msgstr "Alle Ausleihen, Ausgaben und Rücknahmen eines Inventarartikels."
+
+msgid "Inventory number or serial number"
+msgstr "Inventarnummer oder Seriennummer"
+
+msgid "Show history"
+msgstr "Verlauf anzeigen"
+
+msgid "Several items match. Choose one:"
+msgstr "Mehrere Artikel passen. Bitte einen auswählen:"
+
+msgid "Manufacturer"
+msgstr "Hersteller"
+
+msgid "Open in inventory"
+msgstr "Im Inventar öffnen"
+
+msgid "Serial numbers"
+msgstr "Seriennummern"
+
+msgid "Out now"
+msgstr "Gerade verliehen"
+
+msgid "Problems reported"
+msgstr "Gemeldete Probleme"
+
+msgid "Stock"
+msgstr "Bestand"
+
+msgid "Requested"
+msgstr "Angefragt"
+
+msgid "Still out"
+msgstr "Noch nicht zurück"
+
+msgid "This item has not been rented yet."
+msgstr "Dieser Artikel wurde noch nicht verliehen."
+
+msgid "No inventory item matches this number."
+msgstr "Kein Inventarartikel passt zu dieser Nummer."
+
+msgid "Enter or scan an inventory number. A serial number finds the item it belongs to; rentals record the item, so the history covers all its devices together."
+msgstr "Inventarnummer eingeben oder scannen. Eine Seriennummer führt zu ihrem Artikel; Ausleihen werden pro Artikel erfasst, der Verlauf gilt also für alle seine Geräte zusammen."

@@ -1,0 +1,156 @@
+{% load i18n static ok_static %}
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" type="image/x-icon" href="{% static 'img/favicon.ico' %}">
+    <link rel="shortcut icon" type="image/x-icon" href="{% static 'img/favicon.ico' %}">
+    <link rel="apple-touch-icon" href="{% static 'img/favicon.ico' %}">
+    <title>{% trans "Item history" %} — OK Tools</title>
+    <link href="{% static 'admin/css/base.css' %}" rel="stylesheet">
+    <link href="{% static_v 'rental/css/rental.css' %}" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.2/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    {% include "ok_tools/_theme_head.html" %}
+</head>
+<body>
+    {% url 'rental:list' as rental_home %}
+    {% translate "Rental Management" as rental_title %}
+    {% include "ok_tools/_topbar.html" with title=rental_title home_url=rental_home %}
+
+    <div class="page">
+        {% include 'rental/_sidebar.html' with sidebar_active='item_history' %}
+
+        <div class="page-main">
+            <div class="crumbs">
+                <a href="{% url 'rental:list' %}">{% trans "Rentals" %}</a>
+                <i class="fas fa-chevron-right"></i>
+                <span>{% trans "Item history" %}</span>
+            </div>
+
+            <div class="page-title">
+                <h1>{% trans "Item history" %}</h1>
+                <span class="sub">{% trans "Every rental, issue and return of one inventory item." %}</span>
+            </div>
+
+            <form method="get" class="list-toolbar">
+                <div class="filters" style="margin:0;flex:1">
+                    <div class="search" style="max-width:360px">
+                        <i class="fas fa-search"></i>
+                        <input type="text" class="form-control" name="q" autofocus
+                               placeholder="{% trans 'Inventory number or serial number' %}"
+                               value="{% if item %}{{ item.inventory_number }}{% else %}{{ query }}{% endif %}">
+                    </div>
+                    <button type="submit" class="btn btn-ghost btn-sm">
+                        <i class="fas fa-search me-1"></i>{% trans "Show history" %}
+                    </button>
+                </div>
+            </form>
+
+            {% if matches %}
+            <div class="surface">
+                <div class="p-3 pb-2 muted">{% trans "Several items match. Choose one:" %}</div>
+                <table class="table table-sm mb-0" style="font-size:13px">
+                    <thead>
+                        <tr>
+                            <th>{% trans "Inventory number" %}</th>
+                            <th>{% trans "Description" %}</th>
+                            <th>{% trans "Manufacturer" %}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for match in matches %}
+                        <tr>
+                            <td><a class="mono" href="?item={{ match.pk }}">{{ match.inventory_number }}</a></td>
+                            <td>{{ match.description|truncatechars:80 }}</td>
+                            <td>{{ match.manufacturer|default:"—" }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% elif item %}
+            <div class="surface p-3 mb-3">
+                <div class="d-flex flex-wrap align-items-baseline" style="gap:12px">
+                    <span class="mono" style="font-weight:600">{{ item.inventory_number }}</span>
+                    <span style="font-weight:500">{{ item.description|default:"" }}</span>
+                    {% if item.manufacturer %}<span class="muted">{{ item.manufacturer }}</span>{% endif %}
+                    <a href="{{ item_admin_url }}" class="btn btn-ghost btn-sm ms-auto">
+                        <i class="fas fa-warehouse me-1"></i>{% trans "Open in inventory" %}
+                    </a>
+                </div>
+                {% if serial_numbers %}
+                <div class="tiny muted mt-1">{% trans "Serial numbers" %}: <span class="mono">{{ serial_numbers|join:", " }}</span></div>
+                {% endif %}
+                <div class="d-flex flex-wrap mt-2" style="gap:24px;font-size:13px">
+                    <div>{% trans "Rentals" %}: <strong>{{ rental_count }}</strong></div>
+                    <div>{% trans "Out now" %}: <strong>{{ out_now }}</strong></div>
+                    <div>{% trans "Problems reported" %}: <strong>{{ issue_count }}</strong></div>
+                    <div>{% trans "Stock" %}: <strong>{{ item.quantity }}</strong> · {{ item.get_status_display }}</div>
+                </div>
+            </div>
+
+            {% for row in rows %}
+            <div class="surface mb-3">
+                <div class="p-3 d-flex flex-wrap align-items-start" style="gap:16px">
+                    <div style="min-width:140px">
+                        <a href="{% url 'rental:rental_detail' row.rental.pk %}" class="mono">{{ row.rental_code }}</a>
+                        <div class="mt-1">{% include 'rental/_status_pill.html' with status=row.status %}</div>
+                    </div>
+                    <div style="min-width:0;flex:1">
+                        <div style="font-weight:500">{{ row.rental.project_name|default:_("Untitled") }}</div>
+                        <div class="tiny">{{ row.user_name }} <span class="muted mono">{{ row.user_email }}</span></div>
+                    </div>
+                    <div class="time-cell">
+                        {{ row.rental.requested_start_date|date:"d.m.Y H:i" }}
+                        <div class="sub">→ {{ row.rental.requested_end_date|date:"d.m.Y H:i" }}</div>
+                    </div>
+                    <div class="tiny" style="font-variant-numeric:tabular-nums;text-align:right">
+                        <div>{% trans "Requested" %}: {{ row.line.quantity_requested }}</div>
+                        <div>{% trans "Issued" %}: {{ row.line.quantity_issued }}</div>
+                        <div>{% trans "Returned" %}: {{ row.line.quantity_returned }}</div>
+                        {% if row.outstanding %}<div class="text-danger-emphasis" style="font-weight:600">{% trans "Still out" %}: {{ row.outstanding }}</div>{% endif %}
+                        {% if row.line.actual_return_date %}<div class="muted">{% trans "Returned on" %} {{ row.line.actual_return_date|date:"d.m.Y H:i" }}</div>{% endif %}
+                    </div>
+                </div>
+                {% if row.transactions or row.issues %}
+                <table class="table table-sm mb-0" style="font-size:13px">
+                    <tbody>
+                        {% for t in row.transactions %}
+                        <tr>
+                            <td class="ps-3" style="width:150px">{{ t.tx.performed_at|date:"d.m.Y H:i" }}</td>
+                            <td style="width:120px">{{ t.tx.get_transaction_type_display }}</td>
+                            <td style="width:60px" class="text-end">{{ t.tx.quantity }}</td>
+                            <td>{{ t.by }}</td>
+                            <td>{% if t.tx.condition %}{{ t.tx.get_condition_display }}{% endif %}</td>
+                            <td class="muted pe-3" style="white-space:pre-line">{{ t.tx.notes }}</td>
+                        </tr>
+                        {% endfor %}
+                        {% for i in row.issues %}
+                        <tr>
+                            <td class="ps-3">{{ i.issue.reported_at|date:"d.m.Y H:i" }}</td>
+                            <td class="text-danger-emphasis"><i class="fas fa-triangle-exclamation me-1"></i>{{ i.issue.get_issue_type_display }}</td>
+                            <td></td>
+                            <td>{{ i.by }}</td>
+                            <td>{{ i.issue.get_severity_display }}{% if i.issue.resolved %} · {% trans "Resolved" %}{% endif %}</td>
+                            <td class="pe-3" style="white-space:pre-line">{{ i.issue.description }}{% if i.issue.resolution_notes %}<div class="muted">{{ i.issue.resolution_notes }}</div>{% endif %}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+                {% endif %}
+            </div>
+            {% empty %}
+            <div class="surface"><p class="muted p-3 mb-0">{% trans "This item has not been rented yet." %}</p></div>
+            {% endfor %}
+            {% elif query %}
+            <div class="surface"><p class="muted p-3 mb-0">{% trans "No inventory item matches this number." %}</p></div>
+            {% else %}
+            <div class="surface"><p class="muted p-3 mb-0">{% trans "Enter or scan an inventory number. A serial number finds the item it belongs to; rentals record the item, so the history covers all its devices together." %}</p></div>
+            {% endif %}
+        </div>
+    </div>
+</body>
+</html>

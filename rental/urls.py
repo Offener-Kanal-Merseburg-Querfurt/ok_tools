@@ -33,6 +33,7 @@ from .views import cancel_rental
 from .views import close_rental
 from .views import create_submit
 from .views import duplicate_rental
+from .views import ItemHistoryView
 from .views import MissingConsumablesView
 from .views import add_rental_consumables
 from .views import delete_rental_consumable
@@ -220,6 +221,7 @@ urlpatterns = [
     path('rental/<int:rental_id>/consumables/<int:consumable_id>/resolve/',
          resolve_rental_consumable, name='resolve_consumable'),
     path('admin/missing-consumables/', MissingConsumablesView.as_view(), name='missing_consumables'),
+    path('admin/item-history/', ItemHistoryView.as_view(), name='item_history'),
     path('rental/<int:rental_id>/report-issue/', report_issue, name='report_issue'),
     path('rental/<int:rental_id>/duplicate/', duplicate_rental, name='duplicate'),
     path('rental/<int:rental_id>/print-slip/', print_slip, name='print_slip'),

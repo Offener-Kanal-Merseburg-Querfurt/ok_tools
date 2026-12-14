@@ -4,8 +4,8 @@ ok_tools
 
 A universal set of tools to support administrative tasks for community media organizations. Originally developed for the Offener Kanal system of Medienanstalt Sachsen-Anhalt, now configurable for any organization.
 
-**Current Version**: 4.94.1
-**Last Updated**: 10 December 2026
+**Current Version**: 4.95.0
+**Last Updated**: 14 December 2026
 
 Features
 ========
@@ -238,6 +238,7 @@ Features
   - Availability checking for equipment and rooms
   - Rental item tracking with quantity management
   - Rental issues and problem reporting
+  - Item history page (sidebar "Item history"): every rental, issue, return and reported problem of one inventory item, found by inventory number or device serial number; the "All rentals" search also finds rentals by an item's inventory number
   - Equipment condition tracking
   - REST API endpoints for rental operations
   - Calendar view for rental scheduling

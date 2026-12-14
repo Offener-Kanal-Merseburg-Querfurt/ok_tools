@@ -19,6 +19,8 @@ from .models import RoomRental
 from .permissions import CanCreateRentalRequest
 from .permissions import IsAuthenticatedAndMemberOrReadOnly
 from .permissions import StaffCanIssuePermission
+from .selectors import find_items_for_history
+from .selectors import item_rental_history
 from .serializers import EquipmentSetItemSerializer
 from .serializers import EquipmentSetSerializer
 from .serializers import InventoryItemSerializer
@@ -1132,6 +1134,11 @@ class RentalListView(StaffRequiredMixin, ListView):
                 )
                 if word.lstrip('#').isdigit():
                     word_filter |= Q(pk=int(word.lstrip('#')))
+                # A rental is also found by the inventory number of one of
+                # its items; a subquery keeps each rental once in the list.
+                word_filter |= Q(pk__in=RentalItem.objects.filter(
+                    inventory_item__inventory_number__icontains=word,
+                ).values('rental_request_id'))
                 queryset = queryset.filter(word_filter)
 
         # User category, mirroring RentalConfig.get_organizations_for: staff are
@@ -3113,6 +3120,93 @@ class MissingConsumablesView(StaffRequiredMixin, TemplateView):
             })
         context['rows'] = rows
         return context
+
+
+class ItemHistoryView(StaffRequiredMixin, TemplateView):
+    """Every rental, issue and return of one inventory item.
+
+    Searched by inventory number (or a device serial number, which leads to
+    its item). Rentals record the item, not the single device, so the
+    history covers all devices of the item together.
+    """
+
+    template_name = 'rental/item_history.html'
+
+    def get_context_data(self, **kwargs):
+        """Find the item from ``?q=`` or ``?item=`` and collect its rentals."""
+        context = super().get_context_data(**kwargs)
+        _add_sidebar_counts(context)
+        query = self.request.GET.get('q', '').strip()
+        item_id = self.request.GET.get('item', '')
+        item = None
+        matches = []
+        if item_id.isdigit():
+            item = InventoryItem.objects.select_related(
+                'manufacturer').filter(pk=int(item_id)).first()
+        elif query:
+            matches = find_items_for_history(query)
+            if len(matches) == 1:
+                item = matches[0]
+                matches = []
+        context.update({
+            'query': query,
+            'matches': matches,
+            'item': item,
+        })
+        if item is not None:
+            context.update(self._history(item))
+        return context
+
+    def _history(self, item):
+        """Return the rows and totals of the item's rental history."""
+        now = timezone.now()
+        rows = []
+        out_now = 0
+        for line in item_rental_history(item):
+            rental = line.rental_request
+            status = 'overdue' if (
+                rental.status == 'issued' and rental.requested_end_date < now
+            ) else rental.status
+            outstanding = 0
+            if rental.status == 'issued':
+                outstanding = max(
+                    (line.quantity_issued or 0) - (line.quantity_returned or 0), 0)
+                out_now += outstanding
+            rows.append({
+                'line': line,
+                'rental': rental,
+                'rental_code': f"R-{rental.created_at.strftime('%y%m')}-{rental.pk:04d}",
+                'user_name': _user_display_name(rental.user),
+                'user_email': rental.user.email,
+                'status': status,
+                'outstanding': outstanding,
+                'transactions': [
+                    {
+                        'tx': tx,
+                        'by': _user_display_name(tx.performed_by),
+                    }
+                    for tx in line.transactions.all()
+                ],
+                'issues': [
+                    {
+                        'issue': issue,
+                        'by': _user_display_name(issue.reported_by),
+                    }
+                    for issue in line.issues.all()
+                ],
+            })
+        return {
+            'rows': rows,
+            'rental_count': len({row['rental'].pk for row in rows}),
+            'out_now': out_now,
+            'issue_count': sum(len(row['issues']) for row in rows),
+            'serial_numbers': [
+                unit.serial_number for unit in item.units.all()
+                if unit.serial_number
+            ],
+            'item_admin_url': reverse(
+                'admin:inventory_inventoryitem_change', args=[item.pk]),
+        }
 
 
 @login_required

@@ -1,3 +1,16 @@
+2026-12-14 (Version 4.95.0)
+==========================
+
+Unterbrechung: Web-Oberfläche ~1 Min
+Datenbank: keine Änderung
+
+* **rental: history of an inventory item**
+  * New page *Artikelverlauf* in the rental sidebar (under *Ansichten*, `/rental/admin/item-history/`): enter or scan an inventory number and see every rental of that item, newest first, with rental number (link), status, project, user, period, quantities requested/issued/returned, return date, and below each rental its issues and returns (date, quantity, who, condition, notes) and reported problems.
+  * A full inventory number or serial number opens the item at once (`OK-12` does not list `OK-112`); a partial number lists the matching items to choose from. The header shows the item's serial numbers, number of rentals, pieces out now and problems reported, with a link to the inventory item.
+  * Rentals are booked per item, not per device: for an item with several devices the history covers them together.
+  * *Alle Ausleihen*: the search also finds a rental by the inventory number of one of its items.
+
+
 2026-12-10 (Version 4.94.1)
 ==========================
 

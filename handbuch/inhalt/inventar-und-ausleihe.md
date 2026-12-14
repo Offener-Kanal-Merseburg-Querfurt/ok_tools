@@ -278,7 +278,31 @@ Hinweis. Kommt es später zurück, wird es auf der Seite der Ausleihe abgehakt; 
 
 ![Hinweis auf fehlendes Material aus anderen Ausleihen](bilder/d07-rueckgabe-fehlt-noch.jpg "Auch in anderen Ausleihen derselben Person erscheint der Hinweis „Fehlt noch aus anderen Ausleihen“.")
 
-## 8. Häufige Fragen {#fragen}
+## 8. Verlauf eines Artikels {#verlauf}
+
+**Menü:** In der Ausleihverwaltung links unter *Ansichten* **Artikelverlauf**.
+
+Hier steht, wer einen Artikel wann hatte: alle Ausleihen, Ausgaben, Rücknahmen und gemeldeten Probleme.
+
+1. Die **Inventarnummer** eintippen oder das Etikett scannen und **„Verlauf anzeigen“** klicken. Eine
+   **Seriennummer** geht auch: sie führt zum Artikel, zu dem das Gerät gehört.
+2. Passt die Eingabe zu mehreren Artikeln (z. B. nur `OK-1`), erscheint eine Liste; den richtigen anklicken.
+   Die vollständige Nummer zeigt sofort den Artikel.
+3. Oben stehen der Artikel, seine Seriennummern, die Zahl der Ausleihen, wie viele Stück **gerade verliehen** sind
+   und wie viele Probleme gemeldet wurden. **„Im Inventar öffnen“** führt zum Inventarartikel.
+4. Darunter jede Ausleihe, die neueste zuerst: Ausleih-Nummer (führt zur Ausleihe), Status, Projekt, Nutzer,
+   Zeitraum, angefragte, ausgegebene und zurückgegebene Menge. Darunter die einzelnen Vorgänge mit Datum, Art
+   (*Ausgabe*, *Rückgabe*, …), Menge, wer ihn gebucht hat und Zustand, sowie gemeldete Schäden.
+
+![Verlauf eines Artikels](bilder/d08-artikelverlauf.jpg "Eine Kamera mit zwei Ausleihen: eine läuft noch, bei der anderen wurde ein Kratzer gemeldet.")
+
+!!! hinweis ""
+    Ausleihen werden pro **Inventarartikel** gebucht, nicht pro Gerät. Hat ein Artikel mehrere Geräte (z. B. zwei
+    gleiche Mikrofone), gilt der Verlauf für alle zusammen; welches Gerät genau unterwegs war, ist nicht erfasst.
+
+Auch unter **Alle Ausleihen** findet die Suche eine Ausleihe über die Inventarnummer eines ihrer Artikel.
+
+## 9. Häufige Fragen {#fragen}
 
 **Ein Gerät taucht in der Ausleihe nicht auf.**
 Prüfen, ob *Für Verleih verfügbar* eingeschaltet ist, ob der Status *Auf Lager* ist und ob es im Zeitraum nicht
@@ -293,3 +317,6 @@ Menge passt sich an.
 
 **Wo sehe ich, was jemand nicht zurückgebracht hat?**
 In der Ausleihverwaltung links unter *Achtung → Fehlendes Material* und *Überfällig*.
+
+**Wer hatte ein bestimmtes Gerät zuletzt?**
+Links **Artikelverlauf**, Inventarnummer oder Seriennummer eingeben ([8](#verlauf)).
