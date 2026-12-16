@@ -5,9 +5,10 @@ Unterbrechung: Web-Oberfläche ~1 Min
 Datenbank: Migration
 
 * **rueckblick: year in review without broadcasts**
-  * New setting *Einstellungen Jahresrückblick → Ausstrahlungen zählen* (on by default, nothing changes). Off, for a channel that does not keep its broadcasts in OK-Tools: the new films are the confirmed releases made in the year (with pictures of the two longest and their runtime), the strongest month is the one with most new films, the media library card counts the views of these films, rentals and rooms as before; there are no airtime cards.
+  * New setting *Einstellungen Jahresrückblick → Ausstrahlungen zählen* (on by default, nothing changes). Off, for a channel that does not keep its broadcasts in OK-Tools: the new films are the releases made in the year that are confirmed or have a video file (a release still waiting for confirmation counts once its video is there; with pictures of the two longest and their runtime), the strongest month is the one with most new films, the media library card counts the views of these films, rentals and rooms as before; there are no airtime cards.
   * Cards go to everybody with an active account and a new film, a rental or a room booking in the year. *Karten für eine Person* lists these people; the list of reviews shows the column *Neue Filme* instead of *Ausstrahlungen*.
   * The channel's year counts its new films by release too and leaves out airtime, live broadcasts, people on air and the separate releases card.
+  * With or without broadcasts, cards go only to users of the channel itself (profile with the organization's own media authority); people of other channels whose releases or rentals are in OK-Tools get none.
 
 
 2026-12-16 (Version 4.95.1)

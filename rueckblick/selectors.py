@@ -14,8 +14,12 @@ year when its export is loaded, otherwise the views so far.
 
 A channel that does not keep its broadcasts in OK-Tools switches off
 ``RueckblickConfig.count_broadcasts`` (``broadcasts=False`` below): new films
-are then the confirmed releases (Freistellungen) made in the year, and
-everybody with a new film, a rental or a room booking gets cards.
+are then the releases (Freistellungen) made in the year that are confirmed or
+have a video file, and everybody with a new film, a rental or a room booking
+gets cards.
+
+Cards go only to users of the channel itself (profile's media authority =
+the organization's own, see ``notifications.org``); without one set, to all.
 """
 
 from collections import Counter
@@ -102,10 +106,26 @@ def _airings(year: int):
         license__is_screen_board=False)
 
 
+def _with_video() -> Q:
+    """Releases with a video file: linked to one, or one with their number is available."""
+    if not apps.is_installed('media_files'):
+        return Q(pk__in=[])
+    from media_files.models import VideoFile
+
+    return (Q(video_file__isnull=False)
+            | Q(number__in=VideoFile.objects.filter(is_available=True).values('number')))
+
+
 def _new_films(year: int, skip=frozenset()):
-    """Confirmed releases made in the year: the new films when broadcasts are not counted."""
+    """The new films when broadcasts are not counted: releases of the year, confirmed or with a video.
+
+    Some channels confirm late; a release with its video delivered is a film
+    all the same, an empty request without a video is not.
+    """
     start, end = year_bounds(year)
-    return _films().filter(confirmed=True, created_at__gte=start, created_at__lt=end).exclude(pk__in=skip)
+    return (_films().filter(created_at__gte=start, created_at__lt=end)
+            .filter(Q(confirmed=True) | _with_video())
+            .exclude(pk__in=skip))
 
 
 def _renters(year: int):
@@ -125,10 +145,16 @@ def recipients(year: int, skip=frozenset(), broadcasts=True):
     """Active users who get cards for the year.
 
     Counting broadcasts: at least one broadcast in the year (of a film not in
-    ``skip``). Without: a new film (confirmed release of the year), a rental
-    or a room booking in the year.
+    ``skip``). Without: a new film (release of the year, confirmed or with a
+    video), a rental or a room booking in the year. Only users of the
+    channel's own media authority, when one is set.
     """
+    from notifications.org import own_media_authority
+
     users = get_user_model().objects.filter(is_active=True).select_related('profile').order_by('pk')
+    own = own_media_authority()
+    if own is not None:                      # people of other channels get no cards here
+        users = users.filter(profile__media_authority=own)
     if broadcasts:
         if not apps.is_installed('contributions'):
             return users.none()

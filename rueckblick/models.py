@@ -41,8 +41,9 @@ class RueckblickConfig(models.Model):
         default=True,
         verbose_name=_('Count broadcasts'),
         help_text=_('Off for a channel that does not keep its broadcasts in OK-Tools: new films are then '
-                    'the confirmed releases made in the year, there are no cards about time on air, and '
-                    'everybody with a new film, a rental or a room booking in the year gets cards.'),
+                    'the releases made in the year that are confirmed or have a video, there are no cards '
+                    'about time on air, and everybody with a new film, a rental or a room booking in the '
+                    'year gets cards.'),
     )
     mail_subject = models.CharField(
         max_length=200, blank=True,

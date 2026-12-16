@@ -675,3 +675,40 @@ def test_without_broadcasts_the_channel_counts_releases(channel_year, license_di
     keys = [card.key for card in build_channel_cards(stats, photos=0)]
     assert 'airtime' not in keys and 'licenses' not in keys
     assert keys[:3] == ['cover', 'people', 'premieres'] and 'month' in keys
+
+
+@pytest.mark.django_db
+def test_without_broadcasts_a_release_with_video_counts_before_confirmation(user, license_dict):
+    from media_files.models import StorageLocation
+    from media_files.models import VideoFile
+
+    with_video = _released(user, license_dict, 'Delivered, not confirmed', 5, confirmed=False)
+    _released(user, license_dict, 'Empty request', 5, confirmed=False)
+    storage = StorageLocation.objects.create(name='Archiv', path='/tmp/')
+    VideoFile.objects.create(number=with_video.number, filename=f'{with_video.number}.mp4',
+                             storage_location=storage, file_path=f'{with_video.number}.mp4', is_available=True)
+
+    stats = year_stats(user, YEAR, broadcasts=False)
+    assert stats.premiere_titles == ['Delivered, not confirmed']
+    assert list(recipients(YEAR, broadcasts=False)) == [user]
+
+
+@pytest.mark.django_db
+def test_cards_only_for_people_of_the_own_channel(user, license_dict, user_dict):
+    from registration.models import MediaAuthority
+    from registration.models import OrganizationConfig
+    from registration.models import Profile
+
+    visitor = create_user(dict(user_dict, email='visitor@example.org'))
+    Profile.objects.filter(okuser=visitor).update(
+        media_authority=MediaAuthority.objects.create(name='OK Nachbarstadt'))
+    for person in (user, visitor):
+        _air(_film(person, license_dict, f'Film of {person.email}'), YEAR, 3)
+        _released(person, license_dict, f'New of {person.email}', 4)
+    assert set(recipients(YEAR)) == {user, visitor}             # no own channel set: everybody
+
+    config = OrganizationConfig.get_config()
+    config.media_authority = user.profile.media_authority
+    config.save()
+    assert list(recipients(YEAR)) == [user]
+    assert list(recipients(YEAR, broadcasts=False)) == [user]

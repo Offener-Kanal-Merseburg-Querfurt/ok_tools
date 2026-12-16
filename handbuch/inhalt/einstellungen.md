@@ -602,7 +602,7 @@ Karten erstellt und verschickt werden, steht im Kapitel
 |---|---|
 | Jahr | Für dieses Jahr werden die Karten erstellt. Im nächsten Jahr einfach das neue Jahr eintragen. |
 | Website auf den Karten | Steht unten auf jeder Karte, z. B. `okmq.de`. Leer: aus der Website der Organisationskonfiguration. |
-| Ausstrahlungen zählen | Standard: an. Aus für einen Kanal, der seine Ausstrahlungen nicht in OK-Tools führt: neue Filme sind dann die im Jahr angelegten, bestätigten Freistellungen, es gibt keine Karten zur Sendezeit, und Karten bekommt jede:r mit neuem Film, Ausleihe oder Raumbuchung im Jahr (siehe [Jahresrückblick](../jahresrueckblick/#ohne-ausstrahlungen)). |
+| Ausstrahlungen zählen | Standard: an. Aus für einen Kanal, der seine Ausstrahlungen nicht in OK-Tools führt: neue Filme sind dann die im Jahr angelegten Freistellungen, die bestätigt sind oder ein Video haben, es gibt keine Karten zur Sendezeit, und Karten bekommt jede:r mit neuem Film, Ausleihe oder Raumbuchung im Jahr (siehe [Jahresrückblick](../jahresrueckblick/#ohne-ausstrahlungen)). |
 | Auf dem Dashboard ab / bis | In diesem Zeitraum sehen Nutzer:innen mit Rückblick einen Hinweis auf ihrem Dashboard. Ohne „ab“ kein Hinweis. |
 | Betreff der E-Mail | Betreff der E-Mail mit den Karten, anfangs der Standardbetreff. Platzhalter wie im Text. |
 | Text der E-Mail | Die ganze E-Mail zum Ändern, anfangs der Standardtext; Links (z. B. zu Instagram) einfach hineinschreiben. Platzhalter: `{name}` Vorname, `{year}`, `{organization}`, `{story_url}` 9:16, `{wide_url}` 16:9, `{zip_url}` ZIP, `{page_url}` Seite mit Formatwahl. Mindestens einer der Links muss bleiben. Geleert: wieder der Standardtext. |

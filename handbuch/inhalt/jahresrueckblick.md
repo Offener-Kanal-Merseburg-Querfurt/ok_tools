@@ -33,9 +33,11 @@ Auf jede:r Karte stehen Vor- und Nachname aus dem Profil.
 Wer die Ausstrahlungen nicht in OK-Tools führt, nimmt in *Einstellungen
 Jahresrückblick* den Haken **Ausstrahlungen zählen** heraus. Dann gilt:
 
-- **Neu im Programm** sind die **bestätigten Freistellungen, die im Jahr
-  angelegt wurden** (ohne Texttafeln), mit Bildern der zwei längsten Filme
-  und ihrer Länge zusammen.
+- **Neu im Programm** sind die **Freistellungen, die im Jahr angelegt
+  wurden und bestätigt sind oder ein Video haben** (ohne Texttafeln) – eine
+  noch nicht bestätigte Freistellung mit Video zählt also mit, eine leere
+  ohne Video nicht. Dazu Bilder der zwei längsten Filme und ihre Länge
+  zusammen.
 - **Dein stärkster Monat** ist der Monat mit den meisten neuen Filmen.
 - Die **Mediathek** zählt die Aufrufe der neuen Filme mit Mediathek-Link.
 - **Technik** und **Räume** wie oben.
@@ -46,6 +48,11 @@ Jahresrückblick* den Haken **Ausstrahlungen zählen** heraus. Dann gilt:
 
 Auch das Jahr des Kanals zählt dann die neuen Filme nach Freistellung; die
 Karten zur Sendezeit und die eigene Karte der Freistellungen fallen weg.
+
+Karten bekommen in beiden Fällen nur Nutzer:innen des **eigenen Kanals**: deren
+Profil die Landesmedienanstalt/Organisation hat, die in der
+Organisationskonfiguration als eigene eingetragen ist. Profile anderer Kanäle
+bekommen keinen Rückblick.
 
 Auf „Neu im Programm“ stehen höchstens zwei Bilder mit dem Filmtitel darunter,
 auch wenn es mehr neue Filme gibt: die zwei mit der meisten Sendezeit. Gibt es

@@ -192,8 +192,9 @@ Features
     the programme longest on air, the strongest month by airtime, equipment rentals and room hours; cards without a
     number are left out
   - For channels that do not keep their broadcasts in OK-Tools ("Count broadcasts" off in the settings): new films
-    are the confirmed releases made in the year, the strongest month has the most new films, no airtime cards, and
+    are the releases made in the year that are confirmed or have a video, the strongest month has the most new films, no airtime cards, and
     everybody with a new film, a rental or a room booking gets cards; the channel's year counts the same way
+  - Cards only for users of the channel itself (profile of the organization's own media authority)
   - Two pictures from the person's own films with their titles on the new-films card, else on the airtime card
     (sharpest frame from the video file in the archive, else the media library preview)
   - Rendered on the server with Pillow in the dark look of the website (Archivo, petrol and orange), name of the
