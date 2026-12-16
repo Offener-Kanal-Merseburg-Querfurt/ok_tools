@@ -144,6 +144,18 @@ def build_cards(stats, name: str, photos: int = 0) -> List[Card]:
             bars=months,
             highlight=best,
         ))
+    elif not stats.airings and any(stats.premiere_months):
+        # Broadcasts not counted: the month with the most new films.
+        months = list(stats.premiere_months)
+        best = max(range(12), key=lambda i: (months[i], -i))
+        cards.append(Card(
+            key='month',
+            kicker=pgettext('year in review', 'Your strongest month'),
+            value=str(MONTHS[best + 1]),
+            label=ngettext('%(n)s new film', '%(n)s new films', months[best]) % {'n': months[best]},
+            bars=months,
+            highlight=best,
+        ))
 
     if stats.rentals:
         lines = [ngettext('%(n)s day out with our equipment', '%(n)s days out with our equipment',

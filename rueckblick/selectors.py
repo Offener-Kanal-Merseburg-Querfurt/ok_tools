@@ -11,6 +11,11 @@ The cards tell time on air rather than counts, so the months and the
 programme of the year are measured in airtime. Media library numbers come
 from PeerTube (``License.mediathek_url``, see ``services/media.py``): of the
 year when its export is loaded, otherwise the views so far.
+
+A channel that does not keep its broadcasts in OK-Tools switches off
+``RueckblickConfig.count_broadcasts`` (``broadcasts=False`` below): new films
+are then the confirmed releases (Freistellungen) made in the year, and
+everybody with a new film, a rental or a room booking gets cards.
 """
 
 from collections import Counter
@@ -20,6 +25,8 @@ from datetime import timedelta
 from django.apps import apps
 from django.contrib.auth import get_user_model
 from django.db.models import Min
+from django.db.models import Q
+from django.db.models.functions import Coalesce
 from django.utils import timezone
 from typing import List
 import datetime
@@ -95,15 +102,43 @@ def _airings(year: int):
         license__is_screen_board=False)
 
 
-def recipients(year: int, skip=frozenset()):
-    """Active users with at least one broadcast in the year (of a film not in ``skip``)."""
-    if not apps.is_installed('contributions'):
-        return get_user_model().objects.none()
-    profiles = _airings(year).exclude(license__in=skip).values('license__profile')
-    return (get_user_model().objects
-            .filter(is_active=True, profile__in=profiles)
-            .select_related('profile')
-            .order_by('pk'))
+def _new_films(year: int, skip=frozenset()):
+    """Confirmed releases made in the year: the new films when broadcasts are not counted."""
+    start, end = year_bounds(year)
+    return _films().filter(confirmed=True, created_at__gte=start, created_at__lt=end).exclude(pk__in=skip)
+
+
+def _renters(year: int):
+    """Users with a rental or room booking (issued or later) touching the year."""
+    from rental.models import RentalRequest
+
+    start, end = year_bounds(year)
+    return (RentalRequest.objects.filter(status__in=RENTED)
+            .annotate(begin=Coalesce('actual_start_date', 'requested_start_date'),
+                      finish=Coalesce('actual_end_date', 'requested_end_date',
+                                      'actual_start_date', 'requested_start_date'))
+            .filter(begin__lt=end, finish__gte=start)
+            .values('user'))
+
+
+def recipients(year: int, skip=frozenset(), broadcasts=True):
+    """Active users who get cards for the year.
+
+    Counting broadcasts: at least one broadcast in the year (of a film not in
+    ``skip``). Without: a new film (confirmed release of the year), a rental
+    or a room booking in the year.
+    """
+    users = get_user_model().objects.filter(is_active=True).select_related('profile').order_by('pk')
+    if broadcasts:
+        if not apps.is_installed('contributions'):
+            return users.none()
+        return users.filter(profile__in=_airings(year).exclude(license__in=skip).values('license__profile'))
+    found = Q(pk__in=[])
+    if apps.is_installed('licenses'):
+        found |= Q(profile__in=_new_films(year, skip).values('profile'))
+    if apps.is_installed('rental'):
+        found |= Q(pk__in=_renters(year))
+    return users.filter(found)
 
 
 def _broadcast_stats(stats: YearStats, user, guests=frozenset(), skip=frozenset()) -> None:
@@ -167,6 +202,30 @@ def _broadcast_stats(stats: YearStats, user, guests=frozenset(), skip=frozenset(
     chosen = [pk for pk in by_time if pk in premieres] if premieres else by_time
     stats.photo_licenses = [numbers[pk] for pk in chosen[:4]]
     stats.photo_titles = [titles[pk] for pk in chosen[:4]]
+
+
+def _release_stats(stats: YearStats, user, skip=frozenset()) -> None:
+    """New films by release date, of one user or of the channel when ``user`` is None."""
+    films = _new_films(stats.year, skip)
+    if user is not None:
+        films = films.filter(profile__okuser=user)
+    films = list(films.order_by('created_at', 'pk'))
+    if not films:
+        return
+    tz = timezone.get_current_timezone()
+
+    def seconds(film):
+        return (film.duration or timedelta(0)).total_seconds()
+
+    stats.premieres = len(films)
+    for film in films:
+        stats.premiere_months[film.created_at.astimezone(tz).month - 1] += 1
+    stats.premiere_titles = [film.title or str(film) for film in films]
+    stats.premiere_runtime = int(sum(seconds(film) for film in films))
+    # Pictures of the longest new films; a few more than shown, in case a frame fails.
+    longest = sorted(films, key=lambda film: -seconds(film))[:4]
+    stats.photo_licenses = [film.number for film in longest]
+    stats.photo_titles = [film.title or str(film) for film in longest]
 
 
 def _waiting(stats: YearStats, user, skip=frozenset()) -> None:
@@ -249,17 +308,21 @@ def _rental_stats(stats: YearStats, user) -> None:
         stats.top_room = seconds.most_common(1)[0][0]
 
 
-def _mediathek_stats(stats: YearStats, user, fetch_views) -> None:
-    """Add the library numbers of the user's films on air in the year that have a link.
+def _mediathek_stats(stats: YearStats, user, fetch_views, broadcasts=True) -> None:
+    """Add the library numbers of the user's films of the year that have a link.
 
-    ``fetch_views(url)`` returns a dict (``views``, optionally ``watch_seconds``,
-    ``completed`` and ``in_year``) or None when the video cannot be read.
+    The films of the year are those on air in it, or without counting
+    broadcasts the new films. ``fetch_views(url)`` returns a dict (``views``,
+    optionally ``watch_seconds``, ``completed`` and ``in_year``) or None when
+    the video cannot be read.
     """
     start, end = year_bounds(stats.year)
-    films = (_films()
-             .filter(profile__okuser=user,
-                     contribution__broadcast_date__gte=start,
-                     contribution__broadcast_date__lt=min(end, timezone.now()))
+    if broadcasts:
+        films = _films().filter(contribution__broadcast_date__gte=start,
+                                contribution__broadcast_date__lt=min(end, timezone.now()))
+    else:
+        films = _new_films(stats.year)
+    films = (films.filter(profile__okuser=user)
              .exclude(mediathek_url__isnull=True).exclude(mediathek_url='')
              .distinct())
     best = (0, '')
@@ -279,16 +342,30 @@ def _mediathek_stats(stats: YearStats, user, fetch_views) -> None:
         stats.viewed_films = 0
 
 
-def year_stats(user, year: int, fetch_views=None) -> YearStats:
-    """Count the numbers of one user's year; ``fetch_views(url)`` reads media library numbers."""
+def year_stats(user, year: int, fetch_views=None, broadcasts=True) -> YearStats:
+    """Count the numbers of one user's year; ``fetch_views(url)`` reads media library numbers.
+
+    ``broadcasts=False``: new films by release date, nothing about time on air.
+    """
     stats = YearStats(year=year)
-    if apps.is_installed('contributions'):
+    if broadcasts and apps.is_installed('contributions'):
         _broadcast_stats(stats, user)
         _waiting(stats, user)
         if fetch_views and stats.airings:
             _mediathek_stats(stats, user, fetch_views)
+    elif not broadcasts and apps.is_installed('licenses'):
+        _release_stats(stats, user)
+        if fetch_views and stats.premieres:
+            _mediathek_stats(stats, user, fetch_views, broadcasts=False)
     _rental_stats(stats, user)
     return stats
+
+
+def has_cards(stats: YearStats, broadcasts=True) -> bool:
+    """Whether the year has something for personal cards: a broadcast, or without counting them any activity."""
+    if broadcasts:
+        return bool(stats.airings)
+    return bool(stats.premieres or stats.rentals or stats.room_hours)
 
 
 # --- the channel's own year ----------------------------------------------------------
@@ -448,16 +525,22 @@ def _library_stats(stats: ChannelStats, totals) -> None:
     stats.views_in_year = True
 
 
-def channel_stats(year: int, library=None) -> ChannelStats:
-    """Count the channel's year; ``library`` are the media library totals of the year."""
+def channel_stats(year: int, library=None, broadcasts=True) -> ChannelStats:
+    """Count the channel's year; ``library`` are the media library totals of the year.
+
+    ``broadcasts=False``: the new films are the releases of the year (with
+    pictures), so the separate releases card and the people on air are left out.
+    """
     stats = ChannelStats(year=year)
     start, end = year_bounds(year)
     guests = guest_films()     # only the channel's own production counts
-    if apps.is_installed('contributions'):
+    if broadcasts and apps.is_installed('contributions'):
         _broadcast_stats(stats, None, guests=_not_new(year), skip=guests)
         _waiting(stats, None, skip=guests)
         stats.producers = recipients(year, skip=guests).count()
         _license_stats(stats, start, end, skip=guests)
+    elif not broadcasts and apps.is_installed('licenses'):
+        _release_stats(stats, None, skip=guests)
     _people_stats(stats, start, end)
     _exchange_stats(stats, start, end)
     _project_stats(stats, start, end)

@@ -7,6 +7,7 @@ from ..models import Rueckblick
 from ..models import RueckblickConfig
 from ..selectors import channel_stats
 from ..selectors import guest_films
+from ..selectors import has_cards
 from ..selectors import recipients
 from ..selectors import year_stats
 from . import media
@@ -72,11 +73,12 @@ def film_photos(stats) -> list:
 
 
 def build(user, year: int, config=None, fetch_views=None):
-    """Count, render and store the review; None (and nothing kept) without a broadcast."""
+    """Count, render and store the review; None (and nothing kept) when the year has nothing to show."""
     config = config or RueckblickConfig.get_config()
-    stats = year_stats(user, year, fetch_views=fetch_views or media.library_numbers(year))
+    stats = year_stats(user, year, fetch_views=fetch_views or media.library_numbers(year),
+                       broadcasts=config.count_broadcasts)
     existing = Rueckblick.objects.filter(user=user, year=year).first()
-    if not stats.airings:
+    if not has_cards(stats, config.count_broadcasts):
         if existing:
             shutil.rmtree(existing.folder, ignore_errors=True)
             existing.delete()
@@ -111,7 +113,8 @@ def build(user, year: int, config=None, fetch_views=None):
 def build_channel(year: int, config=None):
     """Count and render the channel's own year; the review is kept even without numbers."""
     config = config or RueckblickConfig.get_config()
-    stats = channel_stats(year, library=media.channel_library(year, skip=guest_films()))
+    stats = channel_stats(year, library=media.channel_library(year, skip=guest_films()),
+                          broadcasts=config.count_broadcasts)
     review = KanalRueckblick.objects.filter(year=year).first() or KanalRueckblick(year=year)
     review.stats = stats.as_dict()
     review.save()
@@ -146,11 +149,11 @@ def card_text(card) -> str:
 
 
 def build_all(year: int) -> int:
-    """Reviews for everybody with a broadcast in the year; returns how many were made."""
+    """Reviews for everybody who gets cards for the year; returns how many were made."""
     config = RueckblickConfig.get_config()
     fetch_views = media.library_numbers(year)      # the export is read once
     made = 0
-    for user in recipients(year):
+    for user in recipients(year, broadcasts=config.count_broadcasts):
         try:
             if build(user, year, config, fetch_views):
                 made += 1

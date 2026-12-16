@@ -12,7 +12,11 @@
 {% block content %}
 <div style="max-width: 640px; padding: 1.5rem 0">
   {% if ADMIN_UNFOLD_ENABLED %}<h1 style="font-size: 1.25rem; font-weight: 600; margin-bottom: 1rem">{{ title }}</h1>{% endif %}
+  {% if count_broadcasts %}
   <p style="margin-bottom: 1rem">{% blocktranslate with year=year %}Counts and renders the cards of {{ year }} for one person, e.g. after a broadcast was added later. Existing cards of that person are made again. Only people with a broadcast in {{ year }} can be chosen.{% endblocktranslate %}</p>
+  {% else %}
+  <p style="margin-bottom: 1rem">{% blocktranslate with year=year %}Counts and renders the cards of {{ year }} for one person, e.g. after a release or rental was added later. Existing cards of that person are made again. Only people with a new film, a rental or a room booking in {{ year }} can be chosen.{% endblocktranslate %}</p>
+  {% endif %}
   {% if choices %}
   <form method="post">
     {% csrf_token %}
@@ -31,7 +35,7 @@
     <button type="submit" class="{% if ADMIN_UNFOLD_ENABLED %}font-medium inline-flex items-center gap-1 rounded-default px-3 py-2 bg-primary-600 text-white cursor-pointer{% else %}default{% endif %}">{% translate "Make cards" %}</button>
   </form>
   {% else %}
-  <p>{% blocktranslate with year=year %}Nobody has a broadcast in {{ year }}.{% endblocktranslate %}</p>
+  <p>{% if count_broadcasts %}{% blocktranslate with year=year %}Nobody has a broadcast in {{ year }}.{% endblocktranslate %}{% else %}{% blocktranslate with year=year %}Nobody has a new film, a rental or a room booking in {{ year }}.{% endblocktranslate %}{% endif %}</p>
   {% endif %}
 </div>
 {% endblock %}

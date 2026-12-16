@@ -46,8 +46,9 @@ class RueckblickConfigAdmin(ModelAdmin):
 
     fieldsets = (
         (None, {
-            'fields': ('year', 'website'),
-            'description': _('Cards are made for everybody with at least one broadcast in the year. '
+            'fields': ('year', 'website', 'count_broadcasts'),
+            'description': _('Cards are made for everybody with at least one broadcast in the year '
+                             '(without counting broadcasts: with a new film, a rental or a room booking). '
                              'Create and send them in "Year in review" (list of reviews).'),
         }),
         (_('Dashboard banner'), {'fields': ('show_from', 'show_until')}),
@@ -99,6 +100,18 @@ class RueckblickAdmin(ModelAdmin):
     def airings(self, obj):
         """Broadcasts of the year."""
         return (obj.stats or {}).get('airings', 0)
+
+    @admin.display(description=_('New films'))
+    def new_films(self, obj):
+        """New films of the year (by release date when broadcasts are not counted)."""
+        return (obj.stats or {}).get('premieres', 0)
+
+    def get_list_display(self, request):
+        """Without counting broadcasts the column shows the new films."""
+        columns = list(super().get_list_display(request))
+        if not RueckblickConfig.get_config().count_broadcasts:
+            columns = ['new_films' if c == 'airings' else c for c in columns]
+        return columns
 
     @admin.display(description=_('Cards'))
     def card_list(self, obj):
@@ -186,6 +199,7 @@ class RueckblickAdmin(ModelAdmin):
         extra_context = {
             **(extra_context or {}),
             'review_year': config.year,
+            'count_broadcasts': config.count_broadcasts,
             'review_count': reviews.filter(rendered_at__isnull=False).count(),
             'review_unmailed': reviews.filter(rendered_at__isnull=False, mailed_at__isnull=True)
                                       .exclude(user__email='').count(),
@@ -232,18 +246,21 @@ class RueckblickAdmin(ModelAdmin):
 
         if not self.has_change_permission(request):
             raise PermissionDenied()
-        year = RueckblickConfig.get_config().year
-        people = list(recipients(year))
+        config = RueckblickConfig.get_config()
+        year = config.year
+        people = list(recipients(year, broadcasts=config.count_broadcasts))
         if request.method == 'POST':
             user = next((u for u in people if str(u.pk) == request.POST.get('user')), None)
             if user is None:
-                self.message_user(request, _('Choose a person with a broadcast in %(year)s.') % {'year': year},
-                                  messages.ERROR)
+                text = (_('Choose a person with a broadcast in %(year)s.') if config.count_broadcasts
+                        else _('Choose a person from the list.'))
+                self.message_user(request, text % {'year': year}, messages.ERROR)
                 return redirect('admin:rueckblick_rueckblick_build_one')
-            review = build(user, year)
+            review = build(user, year, config)
             if review is None:
-                self.message_user(request, _('No broadcast in %(year)s, no cards made.') % {'year': year},
-                                  messages.WARNING)
+                text = (_('No broadcast in %(year)s, no cards made.') if config.count_broadcasts
+                        else _('Nothing to show in %(year)s, no cards made.'))
+                self.message_user(request, text % {'year': year}, messages.WARNING)
                 return redirect('admin:rueckblick_rueckblick_build_one')
             self.message_user(request, _('Cards for %(name)s made.') % {'name': review.name}, messages.SUCCESS)
             if request.POST.get('send') and user.email:
@@ -267,6 +284,7 @@ class RueckblickAdmin(ModelAdmin):
             'opts': self.model._meta,
             'title': _('Make the cards of one person'),
             'year': year,
+            'count_broadcasts': config.count_broadcasts,
             'choices': choices,
         }
         return TemplateResponse(request, 'admin/rueckblick/rueckblick/build_one.html', context)

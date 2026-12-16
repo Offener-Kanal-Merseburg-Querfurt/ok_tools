@@ -8,7 +8,7 @@
   <li>
     <form method="post" action="{% url 'admin:rueckblick_rueckblick_build_all' %}" style="display:inline">
       {% csrf_token %}
-      <button type="submit" class="{% if ADMIN_UNFOLD_ENABLED %}font-medium inline-flex items-center gap-1 rounded-default px-3 py-2 border border-base-200 bg-white shadow-xs text-important dark:border-base-700 dark:bg-transparent hover:bg-base-100/80 cursor-pointer{% else %}addlink{% endif %}" title="{% trans 'Counts and renders the cards of everybody with a broadcast in the year; existing cards are made again.' %}">{% blocktranslate with year=review_year %}Make all cards {{ year }}{% endblocktranslate %}</button>
+      <button type="submit" class="{% if ADMIN_UNFOLD_ENABLED %}font-medium inline-flex items-center gap-1 rounded-default px-3 py-2 border border-base-200 bg-white shadow-xs text-important dark:border-base-700 dark:bg-transparent hover:bg-base-100/80 cursor-pointer{% else %}addlink{% endif %}" title="{% if count_broadcasts %}{% trans 'Counts and renders the cards of everybody with a broadcast in the year; existing cards are made again.' %}{% else %}{% trans 'Counts and renders the cards of everybody with a new film, a rental or a room booking in the year; existing cards are made again.' %}{% endif %}">{% blocktranslate with year=review_year %}Make all cards {{ year }}{% endblocktranslate %}</button>
     </form>
   </li>
   <li>

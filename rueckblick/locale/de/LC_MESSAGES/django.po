@@ -29,11 +29,14 @@ msgstr ""
 
 #: admin.py:50
 msgid ""
-"Cards are made for everybody with at least one broadcast in the year. Create "
-"and send them in \"Year in review\" (list of reviews)."
+"Cards are made for everybody with at least one broadcast in the year "
+"(without counting broadcasts: with a new film, a rental or a room booking). "
+"Create and send them in \"Year in review\" (list of reviews)."
 msgstr ""
-"Karten bekommt, wer im Jahr mindestens eine Ausstrahlung hatte. Erstellt und "
-"verschickt werden sie unter „Jahresrückblick“ (Liste der Rückblicke)."
+"Karten bekommt, wer im Jahr mindestens eine Ausstrahlung hatte (ohne "
+"Ausstrahlungen zu zählen: wer einen neuen Film, eine Ausleihe oder eine "
+"Raumbuchung hatte). Erstellt und verschickt werden sie unter "
+"„Jahresrückblick“ (Liste der Rückblicke)."
 
 #: admin.py:53
 msgid "Dashboard banner"
@@ -848,3 +851,58 @@ msgstr "Alle Karten in beiden Formaten als ZIP"
 #: views.py:67
 msgid "Our channel"
 msgstr "Unser Kanal"
+
+#: models.py
+msgid "Count broadcasts"
+msgstr "Ausstrahlungen zählen"
+
+#: models.py
+msgid ""
+"Off for a channel that does not keep its broadcasts in OK-Tools: new films "
+"are then the confirmed releases made in the year, there are no cards about "
+"time on air, and everybody with a new film, a rental or a room booking in "
+"the year gets cards."
+msgstr ""
+"Aus für einen Kanal, der seine Ausstrahlungen nicht in OK-Tools führt: Neue "
+"Filme sind dann die im Jahr angelegten, bestätigten Freistellungen, es gibt "
+"keine Karten zur Sendezeit, und Karten bekommt jede:r mit einem neuen Film, "
+"einer Ausleihe oder einer Raumbuchung im Jahr."
+
+#: admin.py
+msgid "New films"
+msgstr "Neue Filme"
+
+#: admin.py
+msgid "Choose a person from the list."
+msgstr "Bitte eine Person aus der Liste wählen."
+
+#: admin.py
+#, python-format
+msgid "Nothing to show in %(year)s, no cards made."
+msgstr "In %(year)s gibt es nichts zu zeigen, keine Karten erstellt."
+
+#: templates/admin/rueckblick/rueckblick/build_one.html
+#, python-format
+msgid ""
+"Counts and renders the cards of %(year)s for one person, e.g. after a "
+"release or rental was added later. Existing cards of that person are made "
+"again. Only people with a new film, a rental or a room booking in %(year)s "
+"can be chosen."
+msgstr ""
+"Zählt und erstellt die Karten von %(year)s für eine Person, z. B. wenn eine "
+"Freistellung oder Ausleihe nachgetragen wurde. Vorhandene Karten der Person "
+"werden neu erstellt. Wählbar ist, wer in %(year)s einen neuen Film, eine "
+"Ausleihe oder eine Raumbuchung hatte."
+
+#: templates/admin/rueckblick/rueckblick/build_one.html
+#, python-format
+msgid "Nobody has a new film, a rental or a room booking in %(year)s."
+msgstr "Niemand hat in %(year)s einen neuen Film, eine Ausleihe oder eine Raumbuchung."
+
+#: templates/admin/rueckblick/rueckblick/change_list.html
+msgid ""
+"Counts and renders the cards of everybody with a new film, a rental or a "
+"room booking in the year; existing cards are made again."
+msgstr ""
+"Zählt und erstellt die Karten aller mit einem neuen Film, einer Ausleihe oder "
+"einer Raumbuchung im Jahr; vorhandene Karten werden neu erstellt."

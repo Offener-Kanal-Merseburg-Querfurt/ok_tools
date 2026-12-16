@@ -24,8 +24,28 @@ Dashboard.
 
 Texttafeln (Screen Board) zählen nicht. Eine Karte ohne Zahl entsteht gar
 nicht: Wer nichts ausgeliehen hat, bekommt keine Technik-Karte. Einen
-Rückblick bekommt nur, wer im Jahr **mindestens eine Ausstrahlung** hatte.
+Rückblick bekommt nur, wer im Jahr **mindestens eine Ausstrahlung** hatte
+(ohne Ausstrahlungen in OK-Tools siehe unten).
 Auf jede:r Karte stehen Vor- und Nachname aus dem Profil.
+
+### Kanäle ohne Ausstrahlungen in OK-Tools {#ohne-ausstrahlungen}
+
+Wer die Ausstrahlungen nicht in OK-Tools führt, nimmt in *Einstellungen
+Jahresrückblick* den Haken **Ausstrahlungen zählen** heraus. Dann gilt:
+
+- **Neu im Programm** sind die **bestätigten Freistellungen, die im Jahr
+  angelegt wurden** (ohne Texttafeln), mit Bildern der zwei längsten Filme
+  und ihrer Länge zusammen.
+- **Dein stärkster Monat** ist der Monat mit den meisten neuen Filmen.
+- Die **Mediathek** zählt die Aufrufe der neuen Filme mit Mediathek-Link.
+- **Technik** und **Räume** wie oben.
+- Karten zur Sendezeit („Im Programm“, „Am längsten im Programm“) gibt es nicht.
+- Einen Rückblick bekommt jede:r mit aktivem Konto und einem **neuen Film,
+  einer Ausleihe oder einer Raumbuchung** im Jahr. In der Liste steht statt
+  „Ausstrahlungen“ die Spalte **Neue Filme**.
+
+Auch das Jahr des Kanals zählt dann die neuen Filme nach Freistellung; die
+Karten zur Sendezeit und die eigene Karte der Freistellungen fallen weg.
 
 Auf „Neu im Programm“ stehen höchstens zwei Bilder mit dem Filmtitel darunter,
 auch wenn es mehr neue Filme gibt: die zwei mit der meisten Sendezeit. Gibt es
@@ -56,7 +76,8 @@ nächste Film; ohne Bild bleibt die Karte reiner Text. Der Titel hat kein Bild.
    bekommen haben, ihre drei Links (9:16 fürs Handy, 16:9, ZIP). Niemand bekommt sie zweimal; wer später
    dazukommt (Karten neu erstellt), bekommt sie beim nächsten Klick.
 6. Nur für eine Person: **Karten für eine Person** über der Liste, die Person
-   wählen (nur wer im Jahr eine Ausstrahlung hatte; „Karten vorhanden“ heißt,
+   wählen (nur wer im Jahr eine Ausstrahlung hatte, ohne Ausstrahlungen zu
+   zählen einen neuen Film, eine Ausleihe oder Raumbuchung; „Karten vorhanden“ heißt,
    sie werden neu erstellt) und **Karten erstellen**. Die Karten entstehen
    sofort, danach öffnet sich der Rückblick. Mit **E-Mail gleich senden** geht
    die E-Mail mit.
@@ -167,7 +188,7 @@ Seite ist nicht mehr erreichbar.
 
 | Frage | Antwort |
 |---|---|
-| Jemand fehlt in der Liste. | Im Jahr lief keine Sendung mit seinem Profil, oder das Konto ist nicht aktiv. Ausstrahlungen kommen aus den Sendeprotokollen (Ausstrahlungen der Freistellungen). Ist die Ausstrahlung nachgetragen, mit **Karten für eine Person** nur für diese Person erstellen. |
+| Jemand fehlt in der Liste. | Im Jahr lief keine Sendung mit seinem Profil, oder das Konto ist nicht aktiv. Ausstrahlungen kommen aus den Sendeprotokollen (Ausstrahlungen der Freistellungen). Ist die Ausstrahlung nachgetragen, mit **Karten für eine Person** nur für diese Person erstellen. Führt der Kanal keine Ausstrahlungen in OK-Tools, den Haken **Ausstrahlungen zählen** herausnehmen (siehe [oben](#ohne-ausstrahlungen)). |
 | Eine Zahl stimmt nicht. | Fehlende oder doppelte Ausstrahlungen bei der Freistellung korrigieren, dann den Rückblick mit der Aktion neu erstellen. |
 | Auf der Karte steht die E-Mail-Adresse statt des Namens. | Im Profil fehlen Vor- und Nachname. Ergänzen und den Rückblick neu erstellen. |
 | Die E-Mail kam nicht an. | Spalte **E-Mail gesendet am** prüfen. Ohne `SITE_BASE_URL` in der `.env` verschickt OK-Tools nichts (die E-Mail hätte keinen Link). Erneut senden: Rückblick anhaken, Aktion **E-Mail an die ausgewählten Nutzer:innen senden**. |

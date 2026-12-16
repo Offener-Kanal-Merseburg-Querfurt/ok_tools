@@ -569,3 +569,109 @@ def test_channel_admin_shows_the_button_and_the_cards(client, channel_year, medi
     with mock.patch('rueckblick.tasks.build_channel_task.delay') as delay:
         client.post(reverse('admin:rueckblick_kanalrueckblick_build'))
     delay.assert_called_once()
+
+
+# --- a channel that does not keep its broadcasts in OK-Tools ---------------------------
+
+@pytest.fixture
+def without_broadcasts():
+    config = RueckblickConfig.get_config()
+    config.year = YEAR
+    config.count_broadcasts = False
+    config.save()
+    return config
+
+
+def _released(user, license_dict, title, month, minutes=30, confirmed=True):
+    return _film(user, license_dict, title, minutes=minutes, confirmed=confirmed,
+                 created_at=datetime(YEAR, month, 5, 10, tzinfo=TZ))
+
+
+def _rental(user, month):
+    from rental.models import RentalRequest
+
+    start = datetime(YEAR, month, 3, 9, tzinfo=TZ)
+    return RentalRequest.objects.create(
+        user=user, created_by=user, project_name='Dreh', purpose='Film',
+        requested_start_date=start, requested_end_date=start + timedelta(days=2),
+        rental_type='equipment', status='returned')
+
+
+@pytest.mark.django_db
+def test_without_broadcasts_new_films_are_the_releases_of_the_year(user, license_dict):
+    _released(user, license_dict, 'Spring film', 3, minutes=20)
+    _released(user, license_dict, 'Long film', 3, minutes=90)
+    _released(user, license_dict, 'Autumn film', 10)
+    _released(user, license_dict, 'Not confirmed', 4, confirmed=False)
+    _film(user, license_dict, 'Last year', confirmed=True, created_at=datetime(YEAR - 1, 6, 1, tzinfo=TZ))
+    old = _film(user, license_dict, 'Old film aired', confirmed=True,
+                created_at=datetime(YEAR - 3, 1, 1, tzinfo=TZ))
+    _air(old, YEAR, 5)                           # broadcasts are not counted at all
+
+    stats = year_stats(user, YEAR, broadcasts=False)
+    assert stats.airings == 0 and stats.airtime == timedelta(0) and not stats.top_show
+    assert stats.premieres == 3
+    assert stats.premiere_titles == ['Spring film', 'Long film', 'Autumn film']
+    assert stats.premiere_runtime == (20 + 90 + 30) * 60
+    assert stats.premiere_months[2] == 2 and stats.premiere_months[9] == 1
+    assert stats.photo_titles[0] == 'Long film'                  # the longest new film first
+
+    keys = [card.key for card in build_cards(stats, 'John')]
+    assert keys == ['cover', 'premieres', 'month', 'thanks']
+    month = build_cards(stats, 'John')[2]
+    assert month.value == 'March' and '2' in month.label and month.bars[2] == 2
+
+
+@pytest.mark.django_db
+def test_without_broadcasts_a_new_film_or_a_rental_brings_cards(user, license_dict, user_dict, media,
+                                                                 without_broadcasts):
+    renter = create_user(dict(user_dict, email='renter@example.org'))
+    aired_only = create_user(dict(user_dict, email='aired@example.org'))
+    nothing = create_user(dict(user_dict, email='nothing@example.org'))
+    _released(user, license_dict, 'New film', 6)
+    _rental(renter, 8)
+    draft = _rental(nothing, 8)
+    type(draft).objects.filter(pk=draft.pk).update(status='draft')   # never issued
+    old = _film(aired_only, license_dict, 'Old film', confirmed=True,
+                created_at=datetime(YEAR - 2, 1, 1, tzinfo=TZ))
+    _air(old, YEAR, 4)
+
+    assert set(recipients(YEAR, broadcasts=False)) == {user, renter}
+    assert list(recipients(YEAR)) == [aired_only]                # counting broadcasts as before
+
+    from rueckblick.services.build import build_all
+
+    assert build_all(YEAR) == 2
+    film_review = Rueckblick.objects.get(user=user)
+    assert [c['key'] for c in film_review.cards] == ['cover', 'premieres', 'month', 'thanks']
+    rental_review = Rueckblick.objects.get(user=renter)
+    assert [c['key'] for c in rental_review.cards] == ['cover', 'equipment', 'thanks']
+    assert build(aired_only, YEAR, without_broadcasts) is None
+
+
+@pytest.mark.django_db
+def test_without_broadcasts_the_admin_offers_people_with_new_films(client, admin_user, user, license_dict,
+                                                                   media, without_broadcasts):
+    _released(user, license_dict, 'New film', 6)
+    client.force_login(admin_user)
+    page = client.get(reverse('admin:rueckblick_rueckblick_build_one'), secure=True)
+    assert [c[0] for c in page.context['choices']] == [user.pk]
+    assert 'new film, a rental or a room booking' in page.content.decode()
+    client.post(reverse('admin:rueckblick_rueckblick_build_one'), {'user': user.pk}, secure=True)
+    assert Rueckblick.objects.get(user=user).stats['premieres'] == 1
+    listing = client.get(reverse('admin:rueckblick_rueckblick_changelist'), secure=True)
+    assert 'New films' in listing.content.decode()
+
+
+@pytest.mark.django_db
+def test_without_broadcasts_the_channel_counts_releases(channel_year, license_dict, media, without_broadcasts):
+    from rueckblick.cards import build_channel_cards
+    from rueckblick.selectors import channel_stats
+
+    _released(channel_year, license_dict, 'Released film', 9)
+    stats = channel_stats(YEAR, broadcasts=False)
+    assert stats.airings == 0 and stats.producers == 0 and stats.live == 0
+    assert stats.premiere_titles == ['Released film', 'Waiting film']    # guest films stay out
+    keys = [card.key for card in build_channel_cards(stats, photos=0)]
+    assert 'airtime' not in keys and 'licenses' not in keys
+    assert keys[:3] == ['cover', 'people', 'premieres'] and 'month' in keys
