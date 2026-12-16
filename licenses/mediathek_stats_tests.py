@@ -37,11 +37,14 @@ class FakePeerTube:
     def __init__(self, views=7):
         self.views = views
         self.calls = []
+        self.ranges = []
         self.refresh_ok = True
 
     def get(self, url, params=None, headers=None, timeout=None):
         path = url.removeprefix(BASE)
         self.calls.append(path)
+        if 'timeseries' in path:
+            self.ranges.append((params['startDate'], params['endDate']))
         if path == '/api/v1/oauth-clients/local':
             return Response({'client_id': 'cid', 'client_secret': 'csec'})
         if headers and headers.get('Authorization') == 'Bearer expired':
@@ -208,3 +211,18 @@ def test_the_year_in_review_uses_the_collected_numbers(linked, settings, tmp_pat
     fetch = library_numbers(2025)
     assert fetch(linked.mediathek_url) == {'views': 5, 'watch_seconds': 1800, 'completed': 2, 'in_year': True}
     assert fetch(f'{BASE}/w/unknown') == {'views': 0, 'in_year': True}
+
+
+@pytest.mark.django_db
+def test_a_short_range_is_asked_as_days_not_hours(peertube, linked):
+    """PeerTube answers ranges under 15 days in hours: a new video is asked for 15 days."""
+    from datetime import datetime
+
+    mediathek_stats.connect('admin_okmq', 'secret')
+    with mock.patch('django.utils.timezone.localdate', return_value=date(2026, 11, 24)):
+        mediathek_stats.collect()       # published 20.11., so only four days to ask
+    for start, end in peertube.ranges:
+        span = datetime.fromisoformat(end) - datetime.fromisoformat(start)
+        assert span >= timedelta(days=15)
+    video = MediathekVideo.objects.get(license=linked)
+    assert {d.date for d in video.days.all()} == {date(2026, 11, 21), date(2026, 11, 23)}

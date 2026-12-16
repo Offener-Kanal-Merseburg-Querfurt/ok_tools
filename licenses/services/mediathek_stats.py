@@ -34,7 +34,8 @@ import requests
 logger = logging.getLogger('django')
 
 TIMEOUT = 20
-CHUNK_DAYS = 28          # PeerTube groups by day only for short ranges
+CHUNK_DAYS = 28          # PeerTube groups by day only for ranges of about 15 to 60 days
+MIN_DAILY_DAYS = 15      # shorter ranges come in 1, 6 or 12 hours: ask at least this many days
 END_AT = 0.9             # "to the end": still watching at 90 % of the length
 RECHECK_DAYS = 2         # days asked again: viewers are counted when they leave
 
@@ -178,7 +179,10 @@ def _days(config, base: str, uuid: str, start: date, end: date) -> dict:
     numbers = {}
     while start < end:
         stop = min(end, start + timedelta(days=CHUNK_DAYS))
-        params = {'startDate': _local_midnight(start), 'endDate': _local_midnight(stop)}
+        # A short range (a new video, the nightly top-up) is asked as 15 days, so the
+        # points are whole days; only the days from ``start`` are kept.
+        ask_from = min(start, stop - timedelta(days=MIN_DAILY_DAYS))
+        params = {'startDate': _local_midnight(ask_from), 'endDate': _local_midnight(stop)}
         series = {}
         for metric in ('viewers', 'aggregateWatchTime'):
             data = _get(config, base, f'/api/v1/videos/{uuid}/stats/timeseries/{metric}', params)

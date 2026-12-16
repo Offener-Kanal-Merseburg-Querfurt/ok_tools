@@ -1,3 +1,12 @@
+2026-12-16 (Version 4.96.1)
+==========================
+
+Unterbrechung: Web-Oberfläche ~1 Min
+Datenbank: keine Änderung
+
+* Fixed: the media library statistics skipped videos published in the last days and could not top up the last two days at night ("unexpected interval 1 hour"): PeerTube answers ranges under 15 days in hours, not days. OK-Tools now always asks for at least 15 days and keeps the days it needs.
+
+
 2026-12-16 (Version 4.96.0)
 ==========================
 
