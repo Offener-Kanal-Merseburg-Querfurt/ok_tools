@@ -9,7 +9,7 @@ from projects.models import MediaEducationSupervisor
 from projects.models import Project
 from registration.models import Profile
 from zoneinfo import ZoneInfo
-import PyPDF2
+import pypdf
 import io
 
 
@@ -26,7 +26,7 @@ TZ = ZoneInfo(settings.TIME_ZONE)
 
 def pdfToText(pdf) -> str:
     """Convert pdf bytes into text."""
-    reader = PyPDF2.PdfReader(io.BytesIO(pdf))
+    reader = pypdf.PdfReader(io.BytesIO(pdf))
 
     return "\n".join(page.extract_text() for page in reader.pages)
 
@@ -37,7 +37,7 @@ def pdfFormFields(pdf) -> dict:
     Filled form fields are not part of the extracted page text, so use this
     to check the data of a form that was filled by pdftk.
     """
-    reader = PyPDF2.PdfReader(io.BytesIO(pdf))
+    reader = pypdf.PdfReader(io.BytesIO(pdf))
 
     return {
         name: field.get('/V')

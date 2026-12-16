@@ -6,7 +6,7 @@ from django.http import FileResponse
 from django.utils.translation import gettext as _
 from fdfgen import forge_fdf
 from PIL import Image, ImageOps, ImageChops, ImageEnhance, ImageDraw, ImageFilter, ImageFont
-from PyPDF2 import PdfReader
+from pypdf import PdfReader
 import base64
 import io
 import os

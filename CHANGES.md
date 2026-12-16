@@ -1,3 +1,14 @@
+2026-12-16 (Version 4.95.1)
+==========================
+
+Unterbrechung: Web-Oberfläche ~1 Min
+Datenbank: keine Änderung
+
+* Fixed: several libraries had known security holes (pip-audit: 129 advisories in 12 packages), among them crafted images that could crash or hang Pillow, request-size and data-leak issues in Django REST Framework, and denial-of-service issues in Django, sqlparse, soupsieve, Markdown, cairosvg and icalendar. Updated: Django 6.0.11, Pillow 13.0.0, djangorestframework 3.18.3, urllib3 2.8.1, sqlparse 0.6.1, soupsieve 4.1.5, tablib 3.10.0, Markdown 3.11.4, cairosvg 2.9.1, icalendar 7.1.3, WebOb 1.8.11; `pip-audit -r requirements.txt` finds nothing now.
+* Fixed: PDFs were read with PyPDF2, which is no longer maintained and has an unfixed infinite loop on crafted files. The license forms and the tests use its successor `pypdf` (7.4.0) now.
+* Operators: the Python packages are rebuilt anyway (requirements changed). For the system security updates of the base images, run `docker pull python:3.12-slim postgres:15 redis:7-alpine nginx:alpine` before the update and choose the full rebuild (option 2); PostgreSQL, Redis and nginx take the new image on their next restart.
+
+
 2026-12-14 (Version 4.95.0)
 ==========================
 
