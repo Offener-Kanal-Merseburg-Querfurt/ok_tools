@@ -10,6 +10,7 @@ from urllib.parse import urljoin
 
 import requests
 from django.utils import timezone
+from django.utils.dateparse import parse_datetime
 
 
 logger = logging.getLogger('django')
@@ -139,6 +140,37 @@ def find_video_by_number_in_channel(
         return None
 
     return _fetch_for_channel(channel_handle)
+
+
+def channel_videos_by_number(base_url: str, channel_handle: str, since: datetime,
+                             *, page_size: int = 100, max_pages: int = 20) -> dict[str, list[dict]]:
+    """Return the channel's videos published since ``since``, grouped by ``pluginData.videoNumber``.
+
+    One pass over the channel, newest first: the list does not carry the
+    plugin data, so each video of the period is read once.
+    """
+    channel_handle = normalize_channel_handle(channel_handle)
+    if not channel_handle:
+        raise ValueError('PeerTube channel handle is empty')
+    found: dict[str, list[dict]] = {}
+    path = f'/api/v1/video-channels/{quote(channel_handle, safe="")}/videos'
+    for page in range(max_pages):
+        items = peertube_get_json(base_url, path, params={
+            'count': page_size, 'start': page * page_size, 'sort': '-publishedAt'}).get('data') or []
+        for item in items:
+            published = parse_datetime(item.get('publishedAt') or '')
+            if published and published < since:
+                return found
+            uuid = item.get('uuid')
+            if not uuid:
+                continue
+            full = peertube_get_json(base_url, f'/api/v1/videos/{quote(uuid, safe="")}')
+            number = str((full.get('pluginData') or {}).get('videoNumber') or '').strip()
+            if number:
+                found.setdefault(number, []).append(full)
+        if len(items) < page_size:
+            break
+    return found
 
 
 def peertube_watch_url(base_url: str, video: dict) -> str:

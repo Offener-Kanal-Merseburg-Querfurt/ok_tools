@@ -40,6 +40,7 @@ TASK_DISPLAY_NAMES = {
     'licenses.tasks.rescan_mediathek_links_from_contributions': _('Rescan media library links from contributions'),
     'licenses.tasks.rescan_mediathek_links_from_planung': _('Rescan media library links from planning'),
     'licenses.tasks.rescan_mediathek_links_for_period': _('Rescan media library links'),
+    'licenses.tasks.link_new_releases_to_mediathek': _('Link new releases to the media library'),
     'licenses.tasks.send_license_notification_email': _('Send license notification email'),
     'media_files.tasks.copy_videos_for_plan': _('Copy videos for broadcast plan'),
     'media_files.tasks.render_video_task': _('Render video'),

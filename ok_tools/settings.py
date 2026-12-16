@@ -1061,6 +1061,11 @@ CELERY_BEAT_SCHEDULE = {
         'schedule': parse_crontab_env('CELERY_BEAT_RESCAN_MEDIATHEK_CONTRIBUTIONS', '45 8 * * *'),
         'kwargs': {'days_back': 14, 'days_forward': 0},
     },
+    'link_new_releases_to_mediathek': {
+        'task': 'licenses.tasks.link_new_releases_to_mediathek',
+        'schedule': parse_crontab_env('CELERY_BEAT_LINK_NEW_RELEASES_MEDIATHEK', '0 3 * * *'),
+        'kwargs': {'days_back': 60},
+    },
     'collect_mediathek_stats': {
         'task': 'licenses.tasks.collect_mediathek_stats',
         'schedule': parse_crontab_env('CELERY_BEAT_COLLECT_MEDIATHEK_STATS', '30 3 * * *'),

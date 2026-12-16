@@ -198,3 +198,43 @@ def test__licenses__tasks__refresh_mediathek_url_can_skip_not_found_retry(licens
         'updated': False,
         'reason': 'not_found',
     }
+
+
+@pytest.mark.django_db
+def test__licenses__tasks__link_new_releases_finds_videos_without_broadcast_plan(user, license_dict, monkeypatch):
+    """New releases get their link by number in one pass over the channel, without plan or broadcast."""
+    from licenses.models import License
+    from licenses.tasks import link_new_releases_to_mediathek
+    from ok_tools.testing import create_license
+    from registration.models import OrganizationConfig
+
+    config = OrganizationConfig.get_config()
+    config.peertube_channel = '@ok_md@lokalmedial.de'
+    config.save()
+    one, twice, missing, old = (create_license(user.profile, dict(license_dict, title=t))
+                                for t in ('one', 'twice', 'missing', 'old'))
+    License.objects.filter(pk__in=[one.pk, twice.pk, missing.pk, old.pk]).update(store_in_ok_media_library=True)
+    License.objects.filter(pk=old.pk).update(created_at=timezone.now() - datetime.timedelta(days=200))
+    now = timezone.now().isoformat()
+    listed = [{'uuid': 'u1', 'publishedAt': now}, {'uuid': 'u2', 'publishedAt': now},
+              {'uuid': 'u3', 'publishedAt': now},
+              {'uuid': 'u-old', 'publishedAt': (timezone.now() - datetime.timedelta(days=300)).isoformat()}]
+    numbers = {'u1': one.number, 'u2': twice.number, 'u3': twice.number, 'u-old': old.number}
+    read = []
+
+    def _fake(base_url, path, params=None, timeout=15):
+        if path == '/api/v1/video-channels/ok_md/videos':
+            return {'data': listed}
+        uuid = path.rsplit('/', 1)[-1]
+        read.append(uuid)
+        return {'uuid': uuid, 'shortUUID': f'short-{uuid}', 'pluginData': {'videoNumber': str(numbers[uuid])}}
+
+    monkeypatch.setattr('licenses.services.peertube_service.peertube_get_json', _fake)
+    result = link_new_releases_to_mediathek(days_back=60)
+
+    assert result['linked'] == 1 and result['ambiguous'] == [str(twice.number)]
+    one.refresh_from_db()
+    assert one.mediathek_url == 'https://lokalmedial.de/w/short-u1'
+    assert not License.objects.get(pk=twice.pk).mediathek_url          # on two videos: left out
+    assert not License.objects.get(pk=old.pk).mediathek_url            # older than 60 days: not asked
+    assert 'u-old' not in read                                          # the scan stops at the period

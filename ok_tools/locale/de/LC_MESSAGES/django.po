@@ -1834,6 +1834,9 @@ msgstr "Mediathek-Links aus der Planung erneut prüfen"
 msgid "Rescan media library links"
 msgstr "Mediathek-Links erneut prüfen"
 
+msgid "Link new releases to the media library"
+msgstr "Neue Freistellungen mit der Mediathek verknüpfen"
+
 #: ok_tools/admin_celery.py:40
 msgid "Send license notification email"
 msgstr "Freistellungs-Benachrichtigung per E-Mail senden"

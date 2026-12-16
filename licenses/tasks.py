@@ -9,6 +9,7 @@ from .models import LicensesConfig
 from .models import NextcloudVideoFile
 from .services.nextcloud_service import NextcloudService
 from .services.peertube_service import compute_lookup_eta
+from .services.peertube_service import channel_videos_by_number
 from .services.peertube_service import compute_publish_time_for_license
 from .services.peertube_service import find_video_by_number_in_channel
 from .services.peertube_service import peertube_watch_url
@@ -824,6 +825,48 @@ def rescan_mediathek_links_from_contributions(
         only_store_in_ok_media_library=only_store_in_ok_media_library,
         missing_only=True,
     )
+
+
+@shared_task(name='licenses.tasks.link_new_releases_to_mediathek', time_limit=3600)
+def link_new_releases_to_mediathek(days_back: int = 60, only_store_in_ok_media_library: bool = True) -> dict:
+    """Link new releases without a media library link to their video in the channel, by number.
+
+    The rescans above only look at films in the broadcast plan or with a
+    broadcast; a channel that keeps neither in OK-Tools would never get its
+    links. This reads the channel once (videos published since the oldest
+    release asked for) and sets the link of every release of the last
+    ``days_back`` days whose number is on exactly one video. No mail: like
+    the rescans, it fills in what is missing.
+    """
+    since = timezone.now() - timedelta(days=max(1, int(days_back)))
+    releases = (License.objects.filter(created_at__gte=since, is_screen_board=False)
+                .filter(Q(mediathek_url__isnull=True) | Q(mediathek_url='')))
+    if only_store_in_ok_media_library:
+        releases = releases.filter(store_in_ok_media_library=True)
+    wanted = {str(number): pk for pk, number in releases.values_list('pk', 'number')}
+    if not wanted:
+        return {'releases': 0, 'linked': 0}
+    try:
+        endpoint = resolve_peertube_endpoint(target_channel=None, organization_channel=_get_org_channel())
+    except ValueError:
+        return {'releases': len(wanted), 'linked': 0, 'reason': 'endpoint_not_configured'}
+    videos = channel_videos_by_number(endpoint.base_url, endpoint.channel_handle, since - timedelta(days=1))
+    linked, ambiguous = 0, []
+    now = timezone.now()
+    for number, pk in wanted.items():
+        found = videos.get(number) or []
+        if len(found) > 1:
+            ambiguous.append(number)
+            continue
+        if found:
+            url = peertube_watch_url(endpoint.base_url, found[0])
+            linked += License.objects.filter(pk=pk).filter(
+                Q(mediathek_url__isnull=True) | Q(mediathek_url='')).update(
+                mediathek_url=url, mediathek_url_updated_at=now)
+    if ambiguous:
+        logger.warning('Media library links: number on several videos, not linked: %s', ', '.join(ambiguous))
+    logger.info('Media library links for new releases: %s of %s linked', linked, len(wanted))
+    return {'releases': len(wanted), 'linked': linked, 'ambiguous': ambiguous}
 
 
 @shared_task(name='licenses.tasks.collect_mediathek_stats', time_limit=6 * 3600)

@@ -55,6 +55,7 @@ class Command(BaseCommand):
             'sync_licenses_videos': ('CELERY_BEAT_SYNC_LICENSES_VIDEOS', '0 4 * * *'),
             'rescan_mediathek_links_from_planung': ('CELERY_BEAT_RESCAN_MEDIATHEK_PLANUNG', '15 8 * * *'),
             'rescan_mediathek_links_from_contributions': ('CELERY_BEAT_RESCAN_MEDIATHEK_CONTRIBUTIONS', '45 8 * * *'),
+            'link_new_releases_to_mediathek': ('CELERY_BEAT_LINK_NEW_RELEASES_MEDIATHEK', '0 3 * * *'),
             'collect_mediathek_stats': ('CELERY_BEAT_COLLECT_MEDIATHEK_STATS', '30 3 * * *'),
             'update_video_metadata': ('CELERY_BEAT_UPDATE_VIDEO_METADATA', '0 1 1 * *'),
             'cleanup_old_file_operations': ('CELERY_BEAT_CLEANUP_OLD_FILE_OPERATIONS', '0 1 * * 0'),

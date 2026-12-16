@@ -35,7 +35,8 @@ Features
   - Video upload support
   - Metadata export for planning systems
   - Automated email notification when a published video is available in the Mediathek (with direct link)
-  - Periodic Mediathek URL refresh from planning and contribution broadcast data
+  - Periodic Mediathek URL refresh from planning and contribution broadcast data, and every night for new releases
+    of the last 60 days by their number in the channel (also without a broadcast plan)
   - Media library statistics: log in once with the PeerTube channel owner (only the tokens are kept, renewed
     automatically); every night viewers and time watched per day for each release with a media library link;
     staff list per period with CSV, authors see their numbers on the dashboard and the release page

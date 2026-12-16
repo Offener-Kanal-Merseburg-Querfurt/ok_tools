@@ -9,6 +9,8 @@ Datenbank: Migration
   * Cards go to everybody with an active account and a new film, a rental or a room booking in the year. *Karten für eine Person* lists these people; the list of reviews shows the column *Neue Filme* instead of *Ausstrahlungen*.
   * The channel's year counts its new films by release too and leaves out airtime, live broadcasts, people on air and the separate releases card.
   * With or without broadcasts, cards go only to users of the channel itself (profile with the organization's own media authority); people of other channels whose releases or rentals are in OK-Tools get none.
+* **licenses: media library links for new releases every night**
+  * New nightly task (03:00, `CELERY_BEAT_LINK_NEW_RELEASES_MEDIATHEK`): every release of the last 60 days without a media library link (and "store in the media library") gets the link of the video in the channel that carries its number (`videoNumber`). Until now links were only looked up for films in the broadcast plan or with a broadcast, so a channel without either never got them (and no media library statistics). The channel is read once per night; no mail; a number on several videos is left out and logged.
 
 
 2026-12-16 (Version 4.95.1)

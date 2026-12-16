@@ -173,6 +173,12 @@ Kanal besitzt. OK-Tools meldet sich dafür einmal mit diesem Konto an und
 sammelt die Zahlen dann jede Nacht (03:30 Uhr), für jede Freistellung mit
 Mediathek-Link.
 
+Den Mediathek-Link trägt OK-Tools selbst ein: für Filme im Sendeplan und mit
+Ausstrahlung nach der Sendung, und jede Nacht (03:00 Uhr) für alle neuen
+Freistellungen der letzten 60 Tage ohne Link – über die Freistellungsnummer,
+die beim Hochladen in der Mediathek angegeben wird. Steht dieselbe Nummer an
+zwei Videos, bleibt der Link leer und muss von Hand eingetragen werden.
+
 | Feld | Wirkung |
 |---|---|
 | Status | Ob OK-Tools angemeldet ist, als wer, und wann zuletzt gesammelt wurde. Funktioniert die Anmeldung nicht mehr, steht hier der Grund. |

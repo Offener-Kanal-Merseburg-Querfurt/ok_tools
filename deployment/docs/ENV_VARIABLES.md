@@ -820,6 +820,14 @@ This document provides comprehensive reference for all environment variables use
 
 All Celery Beat schedule variables use standard cron format: `minute hour day month weekday`
 
+### CELERY_BEAT_LINK_NEW_RELEASES_MEDIATHEK
+- **Description:** Schedule for linking new releases (last 60 days, no media library link yet) to their video in the PeerTube channel by number (`pluginData.videoNumber`), also when they are not in the broadcast plan
+- **Type:** String (cron)
+- **Required:** No
+- **Default:** `0 3 * * *`
+- **Example:** `CELERY_BEAT_LINK_NEW_RELEASES_MEDIATHEK=0 2 * * *`
+- **Notes:** No mail is sent; a number found on several videos is left out and logged
+
 ### CELERY_BEAT_EXPIRE_RENTALS
 - **Description:** Schedule for expiring room rentals
 - **Type:** String (cron)
