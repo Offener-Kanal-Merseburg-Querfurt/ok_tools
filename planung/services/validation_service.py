@@ -52,6 +52,18 @@ def _seconds_to_label(seconds: int) -> str:
     return f"{seconds // 3600:02d}:{(seconds % 3600) // 60:02d}"
 
 
+def _item_label(raw_item, idx: int) -> str:
+    """Name a plan row for the operator: title and number, else its row."""
+    raw_item = raw_item if isinstance(raw_item, dict) else {}
+    title = str(raw_item.get("title") or "").strip()
+    number = str(raw_item.get("number") or "").strip()
+    if title and number:
+        return _("%(title)s (No. %(number)s)") % {"title": title, "number": number}
+    if title or number:
+        return _("No. %(number)s") % {"number": number} if number else title
+    return _("row %(row)s") % {"row": idx + 1}
+
+
 def check_youth_protection(items: list[dict]) -> list[dict]:
     """Return errors for items scheduled outside their allowed window.
 
@@ -121,11 +133,14 @@ def validate_day_plan_payload(data: dict) -> ValidatedPlanPayload:
 
     normalized_items: list[dict] = []
     seen_numbers: set[int] = set()
-    schedule_slots: list[tuple[int, int, int]] = []
+    schedule_slots: list[tuple[int, int, int, dict]] = []
 
     for idx, raw_item in enumerate(items):
         if not isinstance(raw_item, dict):
-            errors.append({"field": f"items[{idx}]", "message": _("Item must be an object")})
+            errors.append({
+                "field": f"items[{idx}]",
+                "message": _("%(item)s: not a valid plan row.") % {"item": _item_label(None, idx)},
+            })
             continue
 
         number = raw_item.get("number")
@@ -135,33 +150,50 @@ def validate_day_plan_payload(data: dict) -> ValidatedPlanPayload:
         try:
             number_int = int(number)
         except Exception:
-            errors.append({"field": f"items[{idx}].number", "message": _("License number must be an integer")})
+            errors.append({
+                "field": f"items[{idx}].number",
+                "message": _("%(item)s: the license number must be a whole number.") % {
+                    "item": _item_label(raw_item, idx)},
+            })
             continue
 
         try:
             duration_int = int(duration)
         except Exception:
-            errors.append({"field": f"items[{idx}].duration", "message": _("Duration must be an integer in seconds")})
+            errors.append({
+                "field": f"items[{idx}].duration",
+                "message": _("%(item)s: the duration is missing or not a number of seconds.") % {
+                    "item": _item_label(raw_item, idx)},
+            })
             continue
 
         if duration_int <= 0:
-            errors.append({"field": f"items[{idx}].duration", "message": _("Duration must be greater than zero")})
+            errors.append({
+                "field": f"items[{idx}].duration",
+                "message": _("%(item)s: the duration must be longer than zero.") % {
+                    "item": _item_label(raw_item, idx)},
+            })
             continue
 
         try:
             start_seconds = _time_to_seconds(start)
         except ValueError:
-            errors.append({"field": f"items[{idx}].start", "message": _("Start time must be HH:MM or HH:MM:SS")})
+            errors.append({
+                "field": f"items[{idx}].start",
+                "message": _("%(item)s: the start time must be HH:MM or HH:MM:SS.") % {
+                    "item": _item_label(raw_item, idx)},
+            })
             continue
 
         if number_int in seen_numbers:
             warnings.append({
                 "field": f"items[{idx}].number",
-                "message": _("Duplicate license number in one day plan"),
+                "message": _("%(item)s is planned more than once on this day.") % {
+                    "item": _item_label(raw_item, idx)},
             })
         seen_numbers.add(number_int)
 
-        schedule_slots.append((idx, start_seconds, start_seconds + duration_int))
+        schedule_slots.append((idx, start_seconds, start_seconds + duration_int, raw_item))
 
         normalized_items.append(
             {
@@ -172,19 +204,33 @@ def validate_day_plan_payload(data: dict) -> ValidatedPlanPayload:
             }
         )
 
-    # Overlap detection
+    # Overlap detection: compare each row with the one reaching furthest so
+    # far, so a long row that covers several later ones is found too.
     schedule_slots.sort(key=lambda x: x[1])
-    for i in range(1, len(schedule_slots)):
-        prev_idx, prev_start, prev_end = schedule_slots[i - 1]
-        cur_idx, cur_start, cur_end = schedule_slots[i]
-        if cur_start < prev_end:
+    furthest = None
+    for slot in schedule_slots:
+        cur_idx, cur_start, cur_end, cur_item = slot
+        if furthest is not None and cur_start < furthest[2]:
+            prev_idx, prev_start, prev_end, prev_item = furthest
             errors.append(
                 {
                     "field": f"items[{cur_idx}].start",
-                    "message": _("Time overlap detected with another item"),
+                    "message": _(
+                        "%(item)s, %(start)s-%(end)s, overlaps %(other)s, "
+                        "%(other_start)s-%(other_end)s."
+                    ) % {
+                        "item": _item_label(cur_item, cur_idx),
+                        "start": _seconds_to_label(cur_start),
+                        "end": _seconds_to_label(cur_end),
+                        "other": _item_label(prev_item, prev_idx),
+                        "other_start": _seconds_to_label(prev_start),
+                        "other_end": _seconds_to_label(prev_end),
+                    },
                     "conflicts_with": prev_idx,
                 }
             )
+        if furthest is None or cur_end > furthest[2]:
+            furthest = slot
 
     # Youth protection needs the licences, so it runs once the items are
     # normalized and only when the payload is otherwise sound.

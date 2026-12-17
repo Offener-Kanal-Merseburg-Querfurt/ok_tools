@@ -381,6 +381,10 @@
   padding-left: 1.2rem;
 }
 
+#licenseTable tbody tr.planning-row-overlap > td {
+  background-color: #fee2e2;
+}
+
 .planning-input-error {
   border-color: #dc2626 !important;
   box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.2);
@@ -645,6 +649,7 @@ html.dark .summary-chip--danger { background: rgba(239, 68, 68, .16); border-col
 html.dark .planning-inline-notice { background: rgba(245, 158, 11, .14); border-color: #d97706; color: #fed7aa; }
 html.dark .playout-schedule-result { background: rgba(22, 163, 74, .14); border-color: #16a34a; color: #bbf7d0; }
 html.dark .playout-schedule-result--error { background: rgba(239, 68, 68, .14); border-color: #dc2626; color: #fecaca; }
+html.dark #licenseTable tbody tr.planning-row-overlap > td { background-color: rgba(239, 68, 68, .18); }
 html.dark #licenseTable tbody .gap-row-small,
 html.dark #licenseTable tbody .gap-row-small td { background: rgba(59, 130, 246, .14); }
 html.dark #licenseTable tbody .gap-row-large,

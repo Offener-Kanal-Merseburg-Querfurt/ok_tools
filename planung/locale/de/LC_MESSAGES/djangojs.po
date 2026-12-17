@@ -448,3 +448,9 @@ msgstr "Nicht übernommen: "
 
 msgid "(no title)"
 msgstr "(ohne Titel)"
+
+msgid "overlaps %(title)s (%(time)s)"
+msgstr "überschneidet sich mit %(title)s (%(time)s)"
+
+msgid "These items overlap, the day cannot be saved:"
+msgstr "Diese Beiträge überschneiden sich, der Tag kann nicht gespeichert werden:"

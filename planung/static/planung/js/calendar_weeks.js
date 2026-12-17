@@ -373,9 +373,115 @@
       return raw || null;
     }
 
+    // Duration of a plan row in seconds, from its MM:SS duration cell.
+    function rowDuration($row) {
+      const durationText = $row.find('td').eq(5).text();
+      if (!durationText) return 0;
+      const parts = durationText.split(':').map(Number);
+      return parts.length === 2 ? (parts[0] || 0) * 60 + (parts[1] || 0) : 0;
+    }
+
+    // Start of a row with a time set by hand: exactly what the operator entered.
+    function manualStartOf($input) {
+      const internalTime = getInternalTime($input);
+      if (internalTime && (internalTime.match(/:/g) || []).length === 2) {
+        return timeToSeconds(internalTime);
+      }
+      return timeToSeconds(getDesiredTime($input) + ':00');
+    }
+
+    // Rows whose time was set by hand; automatic placing never moves them.
+    function collectManualSlots() {
+      const slots = [];
+      $('#licenseTable tbody tr:not(.gap-row)').each(function () {
+        const $row = $(this);
+        const $input = $row.find('.start-time-input');
+        if ($input.data('manual-time') !== true) return;
+        const start = manualStartOf($input);
+        slots.push({ row: this, start: start, end: start + rowDuration($row) });
+      });
+      return slots;
+    }
+
+    // Keep an automatically placed row clear of every hand-set row: it stays
+    // before one when it fits there, otherwise it goes right after it.
+    function avoidManualSlots(start, duration, slots, ownRow) {
+      let moved = true;
+      let guard = 0;
+      while (moved && guard < 1000) {
+        moved = false;
+        guard++;
+        for (let i = 0; i < slots.length; i++) {
+          const slot = slots[i];
+          if (slot.row === ownRow) continue;
+          if (start < slot.end && start + duration > slot.start) {
+            start = slot.end;
+            moved = true;
+          }
+        }
+      }
+      return start;
+    }
+
+    function rowTitle($row) {
+      const text = $row.find('td').eq(3).text().trim();
+      return text || String($row.data('license-number') || '');
+    }
+
+    function rangeLabel(start, end) {
+      return secondsToTimeStringShort(start % 86400) + '–' + secondsToTimeStringShort(end % 86400);
+    }
+
+    // Mark rows that overlap another row (only hand-set times can do that)
+    // and return one line per pair for the notice above the table.
+    function markOverlaps(rowsInfo) {
+      rowsInfo.forEach(function (info) {
+        info.$row.removeClass('planning-row-overlap');
+        info.$input.removeClass('planning-input-error');
+        info.overlapTexts = [];
+      });
+      const sorted = rowsInfo.slice().sort(function (a, b) { return a.start - b.start; });
+      const pairs = [];
+      for (let i = 0; i < sorted.length; i++) {
+        for (let j = i + 1; j < sorted.length && sorted[j].start < sorted[i].end; j++) {
+          const a = sorted[i];
+          const b = sorted[j];
+          if (a.duration <= 0 || b.duration <= 0) continue;
+          a.overlapTexts.push(gettext('overlaps %(title)s (%(time)s)')
+            .replace('%(title)s', rowTitle(b.$row)).replace('%(time)s', rangeLabel(b.start, b.end)));
+          b.overlapTexts.push(gettext('overlaps %(title)s (%(time)s)')
+            .replace('%(title)s', rowTitle(a.$row)).replace('%(time)s', rangeLabel(a.start, a.end)));
+          pairs.push(rowTitle(a.$row) + ' (' + rangeLabel(a.start, a.end) + ') ↔ '
+            + rowTitle(b.$row) + ' (' + rangeLabel(b.start, b.end) + ')');
+        }
+      }
+      rowsInfo.forEach(function (info) {
+        if (!info.overlapTexts.length) return;
+        info.$row.addClass('planning-row-overlap');
+        info.$input.addClass('planning-input-error');
+        const title = info.$input.attr('title');
+        const text = info.overlapTexts.join(' • ');
+        info.$input.attr('title', title ? title + ' • ' + text : text);
+      });
+      return pairs;
+    }
+
+    // Keep the rows in time order (stable for equal times).
+    function sortRowsByStart(rowsInfo) {
+      const sorted = rowsInfo.map(function (info, idx) { return { info: info, idx: idx }; })
+        .sort(function (a, b) { return (a.info.start - b.info.start) || (a.idx - b.idx); });
+      const changed = sorted.some(function (entry, idx) { return entry.idx !== idx; });
+      if (!changed) return false;
+      const $tbody = $('#licenseTable tbody');
+      sorted.forEach(function (entry) { $tbody.append(entry.info.$row); });
+      return true;
+    }
+
     function recalculateSchedule() {
       let currentEndSec = blockStart;
       const ypBlocked = [];
+      const manualSlots = collectManualSlots();
+      const rowsInfo = [];
 
       $('#licenseTable tbody tr:not(.gap-row)').each(function (idx) {
         const $row = $(this);
@@ -415,10 +521,25 @@
             startSec = Math.max(desiredSec, currentEndSec);
             startWithSeconds = secondsToTimeString(startSec);
           }
+          // Never run into a row whose time was set by hand.
+          const avoided = avoidManualSlots(startSec, rowDuration($row), manualSlots, this);
+          if (avoided !== startSec) {
+            startSec = avoided;
+            startWithSeconds = secondsToTimeString(startSec);
+          }
         }
 
         $input.data('internal-time', startWithSeconds);
         $row.find('.time-with-seconds').text(startWithSeconds);
+        // The field shows the real start, also after the schedule moved the
+        // row (not while the operator is typing in it).
+        if (document.activeElement !== $input[0]) {
+          const shown = timeToDisplay(startWithSeconds);
+          if ($input.val() !== shown) {
+            $input.val(shown);
+          }
+          setDesiredTime($input, shown);
+        }
 
         // Visual indicators
         let bgColor = '';
@@ -496,18 +617,35 @@
           plannedItems[idx].start = startWithSeconds;
         }
 
-        // Update currentEndSec to track the latest end time
-        // (used for positioning next auto-mode videos)
-        currentEndSec = Math.max(currentEndSec, endSec);
+        // Automatic rows follow each other; hand-set rows are kept clear of
+        // through avoidManualSlots, not by pushing everything after them.
+        if (!isManualTime) {
+          currentEndSec = Math.max(currentEndSec, endSec);
+        }
+        rowsInfo.push({ $row: $row, $input: $input, start: startSec, end: endSec, duration: duration });
       });
 
+      const notices = [];
       // Saving is refused server-side for these, so say why while there is
       // still time to move the item.
       if (ypBlocked.length > 0) {
-        showInlineNotice(
+        notices.push(
           gettext('Youth protection: these items may not be broadcast at the '
                   + 'planned time and the day cannot be saved:')
           + ' ' + ypBlocked.join(', '));
+      }
+      const overlapPairs = markOverlaps(rowsInfo);
+      if (overlapPairs.length > 0) {
+        notices.push(gettext('These items overlap, the day cannot be saved:') + ' ' + overlapPairs.join('; '));
+      }
+      if (notices.length > 0) {
+        showInlineNotice(notices.join(' · '));
+      } else {
+        clearInlineNotice();
+      }
+
+      if (sortRowsByStart(rowsInfo)) {
+        syncPlannedItemsFromTable();
       }
 
       updateRemainingTime();
@@ -570,10 +708,11 @@
     function renderValidationErrors(xhr, fallbackMessage) {
       var payload = xhr && xhr.responseJSON ? xhr.responseJSON : null;
       if (payload && payload.errors && Array.isArray(payload.errors) && payload.errors.length > 0) {
+        // The server names the items itself (title, number, time).
         var details = payload.errors.map(function (item) {
-          return '- ' + (item.field || 'unknown') + ': ' + item.message;
-        }).join('\n');
-        showInlineNotice((payload.error || gettext('Validation failed')) + ' • ' + details.replace(/\n/g, ' '));
+          return item.message;
+        }).join(' • ');
+        showInlineNotice((payload.error || gettext('Validation failed')) + ': ' + details);
         notify(payload.error || gettext('Validation failed'), 'error');
         return;
       }
@@ -775,15 +914,26 @@
           continue;
         }
 
-        // Show gap between previous video and this one (if any)
-        // Only show if there was a previous event (previousEnd > 0)
+        // Show gap between previous video and this one (if any); before the
+        // first video the free time from the first block start counts too
         if (previousEnd > 0 && item.start > previousEnd) {
           item.$row.before(gapRowHtml(previousEnd, item.start));
+        } else if (i === 0 && item.start > blockStart) {
+          item.$row.before(gapRowHtml(blockStart, item.start));
         }
 
         // Add video time (only the part within the blocks)
         totalUsedTime += secondsInBlocks(item.start, item.end);
         previousEnd = item.end;
+      }
+
+      // Free time in the blocks after the last video
+      var lastEnd = 0;
+      for (var i = 0; i < videoItems.length; i++) {
+        lastEnd = Math.max(lastEnd, videoItems[i].end);
+      }
+      if (lastEnd < blockEnd) {
+        $('#licenseTable tbody').append(gapRowHtml(lastEnd, blockEnd));
       }
 
       // Check if any video extends beyond the block
@@ -1278,76 +1428,34 @@
       return { hasOverlap, conflictVideo };
     }
 
-    // Validate time conflicts when user finishes editing
+    // Take over a time the operator entered. It stays exactly as entered;
+    // an overlap with another hand-set row is shown in red, never moved away.
     $('#licenseTable').on('blur', '.start-time-input', function () {
       const $input = $(this);
       const normalized = normalizeDisplayTime($input.val());
+      const current = timeToDisplay(getInternalTime($input));
 
       if (!normalized) {
-        // Revert to previous desired time if current value invalid
-        const fallback = getDesiredTime($input);
-        $input.val(fallback);
+        // Revert to the row's real time if the value is invalid
+        $input.val(current || getDesiredTime($input));
         return;
       }
-
       if ($input.val() !== normalized) {
         $input.val(normalized);
       }
-
-      // Get current row's duration for overlap check
-      const $currentRow = $input.closest('tr');
-      const currentDurationText = $currentRow.find('td').eq(5).text();
-      const [currentMins, currentSecs] = currentDurationText.split(':').map(Number);
-      const currentDuration = currentMins * 60 + currentSecs;
-
-      // Validate that time doesn't cause overlaps with other items
-      const newStartSec = timeToSeconds(normalized + ':00');
-      
-      // Check for overlaps
-      const overlapCheck = checkVideoOverlap($input, newStartSec, currentDuration);
-      
-      if (overlapCheck.hasOverlap) {
-        // Find nearest non-overlapping position
-        const conflictEndSec = overlapCheck.conflictVideo.endSec;
-        const adjustedStartSec = conflictEndSec; // Start right after the conflicting video
-        
-        const adjustedTimeWithSeconds = secondsToTimeString(adjustedStartSec);
-        const adjustedDisplay = secondsToTimeStringShort(adjustedStartSec);
-        
-        // Update display time (HH:MM)
-        $input.val(adjustedDisplay);
-        setDesiredTime($input, adjustedDisplay);
-        
-        // Update internal time with seconds (HH:MM:SS)
-        $input.data('internal-time', adjustedTimeWithSeconds);
-        $input.siblings('.time-with-seconds').text(adjustedTimeWithSeconds);
-        
-        // Mark as manual time
-        $input.data('manual-time', true);
-        
-        const adjustmentReason = gettext('Start time would cause overlap with another video. Adjusted to %(time)s.').replace('%(time)s', adjustedDisplay);
-        $input.addClass('planning-input-error');
-        showInlineNotice(adjustmentReason);
-        notify(adjustmentReason, 'error');
-        
-        // Recalculate after alert to ensure everything is updated
-        recalculateSchedule();
-      } else {
-        // Time is valid, set internal time
-        const newStartTimeWithSeconds = secondsToTimeString(newStartSec);
-        $input.data('internal-time', newStartTimeWithSeconds);
-        $input.siblings('.time-with-seconds').text(newStartTimeWithSeconds);
-        
-        // Mark as manual time when user edits
-        $input.data('manual-time', true);
-        setDesiredTime($input, $input.val());
-        $input.removeClass('planning-input-error');
-        clearInlineNotice();
-        recalculateSchedule();
-        
-        // Auto-sort after time change
-        autoSortByTime();
+      if (normalized === current) {
+        // Only passed through the field: nothing changed, nothing becomes manual.
+        return;
       }
+
+      const newStartTimeWithSeconds = secondsToTimeString(timeToSeconds(normalized + ':00'));
+      $input.data('internal-time', newStartTimeWithSeconds);
+      $input.siblings('.time-with-seconds').text(newStartTimeWithSeconds);
+      $input.data('manual-time', true);
+      setDesiredTime($input, normalized);
+      // Recalculating also puts the rows in time order and marks overlaps.
+      syncPlannedItemsFromTable();
+      recalculateSchedule();
     });
 
     // Auto-sort rows by time (without button click)
@@ -1804,6 +1912,7 @@
     // Recalculate start times for all videos in sequence
     function recalculateAllStartTimes() {
       var currentPos = blockStart;
+      var manualSlots = collectManualSlots();
       
       $('#licenseTable tbody tr:not(.gap-row)').each(function () {
         const $row = $(this);
@@ -1828,8 +1937,10 @@
         const [mins, secs] = durationText.split(':').map(Number);
         const duration = mins * 60 + secs; // Already in seconds from MM:SS format
         
-        // Calculate rounded position (the pause between blocks is skipped)
-        const roundedPos = roundToFiveMinutes(nextInBlock(currentPos));
+        // Calculate rounded position (the pause between blocks is skipped);
+        // a row set by hand in the way is passed, the row goes right after it
+        let roundedPos = roundToFiveMinutes(nextInBlock(currentPos));
+        roundedPos = avoidManualSlots(roundedPos, duration, manualSlots, this);
         const newStartTimeWithSeconds = secondsToTimeString(roundedPos);
         const newStartTimeDisplay = timeToDisplay(newStartTimeWithSeconds);
         

@@ -1452,7 +1452,7 @@ msgstr "Freistellung nicht gefunden oder nicht genehmigt."
 
 #: views.py:121 views.py:324 views.py:367
 msgid "Validation failed"
-msgstr ""
+msgstr "Tagesplan nicht gespeichert"
 
 #: views.py:180
 msgid "Method not allowed"
@@ -1606,3 +1606,46 @@ msgstr "Live-Quelle im Playout nicht gefunden"
 
 msgid "outside every broadcast block, not sent"
 msgstr "außerhalb aller Sendeblöcke, nicht gesendet"
+
+#, python-format
+msgid "%(title)s (No. %(number)s)"
+msgstr "%(title)s (Nr. %(number)s)"
+
+#, python-format
+msgid "No. %(number)s"
+msgstr "Nr. %(number)s"
+
+#, python-format
+msgid "row %(row)s"
+msgstr "Zeile %(row)s"
+
+#, python-format
+msgid "%(item)s: not a valid plan row."
+msgstr "%(item)s: keine gültige Zeile des Tagesplans."
+
+#, python-format
+msgid "%(item)s: the license number must be a whole number."
+msgstr "%(item)s: Die Freistellungsnummer muss eine ganze Zahl sein."
+
+#, python-format
+msgid "%(item)s: the duration is missing or not a number of seconds."
+msgstr "%(item)s: Die Dauer fehlt oder ist keine Zahl in Sekunden."
+
+#, python-format
+msgid "%(item)s: the duration must be longer than zero."
+msgstr "%(item)s: Die Dauer muss größer als null sein."
+
+#, python-format
+msgid "%(item)s: the start time must be HH:MM or HH:MM:SS."
+msgstr "%(item)s: Die Startzeit muss HH:MM oder HH:MM:SS sein."
+
+#, python-format
+msgid "%(item)s is planned more than once on this day."
+msgstr "%(item)s ist an diesem Tag mehrfach geplant."
+
+#, python-format
+msgid ""
+"%(item)s, %(start)s-%(end)s, overlaps %(other)s, %(other_start)s-%(other_end)s."
+msgstr ""
+"%(item)s, %(start)s–%(end)s, überschneidet sich mit %(other)s, "
+"%(other_start)s–%(other_end)s."

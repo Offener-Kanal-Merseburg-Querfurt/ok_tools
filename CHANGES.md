@@ -12,6 +12,11 @@ Datenbank: Migration
   * Below the item list the day plan shows what the playout did (blocks created, updated or deleted, items created, placeholders) and every item it did not take, with position, start, number, title and the reason in German (overlap, youth protection, ...). Before, these rows were never shown because the answer was read with the wrong field names.
   * `GET /api/v1/schedule` (pull API) is unchanged.
 * Fixed: the buttons *Send metadata* and *Send schedule* and the toast "Playout schedule sent. Placeholders" were shown in English or with the wrong German text.
+* Fixed: in the day plan the start time field kept an old time after the calendar moved an item; only the small seconds line and the end showed the real time. The field now always shows the real start.
+* Fixed: a start time typed by hand was moved silently when it overlapped another item (behind the first conflicting item, which could change the order and push the next items). A time set by hand now stays exactly as typed; if it overlaps another item set by hand, both rows turn red and the notice says which items overlap and when.
+* Fixed: items without a time set by hand were moved onto items with a time set by hand when the day was recalculated, so the calendar created overlaps itself. They now stay before such an item when they fit, otherwise they go right after it; the rows stay in time order.
+* Fixed: saving a day with overlapping items said "Validation failed • items[3].start: Time overlap detected with another item". The message is now German and names both items with number and time ("Kochen (Nr. 19097), 10:15–10:40, überschneidet sich mit Stadtrat (Nr. 19100), 10:00–10:20."); the other errors of this check name the item too, and a long item that covers more than its direct neighbour is reported for each item it overlaps.
+* Fixed: the free time at the start of a broadcast block before its first item had no gap row; it is shown now, like the free time after the last item.
 
 
 2026-12-16 (Version 4.96.1)
