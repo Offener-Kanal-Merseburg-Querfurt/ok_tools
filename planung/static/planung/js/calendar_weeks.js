@@ -784,6 +784,11 @@
                       '</tr>');
                     $row.data('is-live', isLive);
                     $row.data('youth-protection', item.youth_protection || null);
+                    if (item.duration_changed) {
+                      // The file changed since the day was saved: the row
+                      // already has the new duration; saving keeps it.
+                      markDurationChanged($row, item.duration_changed);
+                    }
                     $('#licenseTable tbody').append($row);
 
                     const $input = $row.find('.start-time-input');
@@ -1171,7 +1176,8 @@
         cells.eq(6).html(actionsCellHtml(data.number, licenseId));
         cells.eq(3).text(data.title + (data.subtitle ? ' – ' + data.subtitle : ''));
         cells.eq(4).text(data.sender_responsible || data.author || '');
-        cells.eq(5).text(formatTime(data.duration_seconds));
+        cells.eq(5).text(formatTime(data.duration_seconds))
+          .removeClass('plan-duration-changed').removeAttr('data-note title');
         syncPlannedItemsFromTable();
         recalculateSchedule();
         updateRemainingTime();
@@ -2176,6 +2182,18 @@
     // Result of the last schedule push: what the playout did with the day's
     // block and every programme it did not take, so the operator can fix them.
     // Stays visible (a toast is gone after a few seconds) until the modal opens again.
+    // Mark the duration cell of a row whose file is longer or shorter than
+    // when the day was saved. The note is drawn by CSS from data-note, so
+    // the cell text (read as the duration everywhere) stays M:SS.
+    function markDurationChanged($row, change) {
+      var text = interpolate(gettext('Duration changed: %(saved)s → %(actual)s (new file %(file)s)'), {
+        saved: formatTimeOnly(Math.round(change.saved)),
+        actual: formatTimeOnly(change.actual),
+        file: change.filename || '?'
+      }, true);
+      $row.find('td').eq(5).addClass('plan-duration-changed').attr('data-note', text).attr('title', text);
+    }
+
     function showPlayoutScheduleResult(response) {
       var $box = $('#playoutScheduleResult');
       $box.empty().removeClass('playout-schedule-result--error');
@@ -2185,8 +2203,13 @@
       }
       if (response.error) {
         $box.addClass('playout-schedule-result--error')
-          .append($('<div>').text(gettext('Playout schedule failed: ') + response.error))
-          .prop('hidden', false);
+          .append($('<div>').text(gettext('Playout schedule failed: ') + response.error));
+        if ((response.overlaps || []).length) {
+          var $overlaps = $('<ul class="playout-schedule-result__issues">');
+          response.overlaps.forEach(function (text) { $overlaps.append($('<li>').text(text)); });
+          $box.append($overlaps);
+        }
+        $box.prop('hidden', false);
         return;
       }
       var parts = [];

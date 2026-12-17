@@ -393,6 +393,17 @@ gelöscht. Unter der Liste steht danach, was das Playout übernommen hat und
 welche Beiträge es nicht übernehmen konnte, mit Grund (z. B. Überschneidung,
 Jugendschutz).
 
+Jeder Beitrag geht mit der Länge der Datei, die das Playout bekommt: die von
+Hand als Hauptversion markierte, sonst die neueste (z. B. die gerenderte
+`…_v1.mp4` mit Intro und Abspann). Mit derselben Länge rechnet der Tagesplan.
+Wurde die Datei nach dem Speichern länger oder kürzer, zeigt der Tagesplan die
+neue Länge mit dem Hinweis „Dauer geändert: 19:29 → 19:43 (neue Datei …)“,
+verschiebt die automatisch gesetzten Zeiten und zeigt neue Überschneidungen
+rot; von Hand gesetzte Zeiten bleiben. Speichern übernimmt die neue Länge.
+Überschneiden sich Beiträge mit diesen Längen, wird der Tag nicht gesendet;
+unter der Liste steht, welcher Beitrag in welchen hineinläuft und ob die Datei
+länger ist als im Plan.
+
 | Feld | Wirkung |
 |---|---|
 | Playout-Import-URL, API-Schlüssel, Zeitüberschreitung | Adresse und Schlüssel des Playout-Servers für die Video-Angaben. |

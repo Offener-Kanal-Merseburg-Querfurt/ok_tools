@@ -1701,3 +1701,15 @@ msgid ""
 msgstr ""
 "Namen und Farben, wie das Playout sie für die kommende Woche bekommt; "
 "Änderungen erscheinen hier sofort und werden mit Speichern übernommen."
+
+msgid "(no title)"
+msgstr "(ohne Titel)"
+
+msgid "Not sent: %(item)s, %(start)s–%(end)s, overlaps %(other)s from %(other_start)s"
+msgstr "Nicht gesendet: %(item)s, %(start)s–%(end)s, überschneidet sich mit %(other)s ab %(other_start)s"
+
+msgid " – the file is longer than in the plan (%(actual)s instead of %(planned)s)."
+msgstr " – die Datei ist länger als im Plan (%(actual)s statt %(planned)s)."
+
+msgid "The day was not sent because items overlap with the durations of their files."
+msgstr "Der Tag wurde nicht gesendet, weil sich Beiträge mit der Länge ihrer Dateien überschneiden."

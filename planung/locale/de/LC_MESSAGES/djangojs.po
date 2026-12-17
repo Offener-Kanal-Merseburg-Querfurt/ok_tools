@@ -454,3 +454,6 @@ msgstr "überschneidet sich mit %(title)s (%(time)s)"
 
 msgid "These items overlap, the day cannot be saved:"
 msgstr "Diese Beiträge überschneiden sich, der Tag kann nicht gespeichert werden:"
+
+msgid "Duration changed: %(saved)s → %(actual)s (new file %(file)s)"
+msgstr "Dauer geändert: %(saved)s → %(actual)s (neue Datei %(file)s)"

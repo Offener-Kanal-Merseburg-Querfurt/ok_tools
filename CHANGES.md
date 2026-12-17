@@ -1,3 +1,12 @@
+2026-12-17 (Version 4.98.2)
+==========================
+
+Unterbrechung: Web-Oberfläche ~1 Min
+Datenbank: keine Änderung
+
+* Fixed: the day plan and *Send schedule* used different files for the duration of an item. The day plan took the file linked to the license (often the original upload), *Send schedule* the file marked as primary or else the newest one, e.g. a rendered `_v1` with intro and outro. On 28.12.2026 "CaFe 04" was planned with 19:29 but sent with 19:43, ran 14 s into the next item, and Ondea refused the whole block, while the calendar showed "Überlappungen: 0". Both now use the same file and duration (the one sent). When the file changed since the day was saved, the day plan shows the new duration with "Dauer geändert: 19:29 → 19:43 (neue Datei …)", moves the automatic start times and shows new overlaps in red; times set by hand stay. Saving keeps the new duration. The week statistics count the same durations.
+* Fixed: a day whose items overlap with the durations sent (more than 0.5 s) is no longer sent to the playout, which would refuse the block anyway. Below the item list the day plan says why, e.g. "Nicht gesendet: CaFe 04 (Nr. 19241), 18:40:35–19:00:18, überschneidet sich mit Weihnachtsmarkt - Interviews (Nr. 16899) ab 19:00:04 – die Datei ist länger als im Plan (19:43 statt 19:29)."
+
 2026-12-17 (Version 4.98.1)
 ==========================
 

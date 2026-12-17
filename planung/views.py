@@ -192,6 +192,12 @@ def compute_week_stats(start_date, weeks):
     end_date = start_date + timedelta(days=(weeks * 7) - 1)
     plans = TagesPlan.objects.filter(datum__range=(start_date, end_date))
     by_date = {plan.datum: plan for plan in plans}
+    # Count with the durations the playout gets, as the calendar shows them.
+    from planung.services.playout_import_service import actual_durations
+
+    durations = actual_durations([
+        item.get("number") for plan in plans for item in plan.json_plan.get("items", [])
+    ])
 
     rows = []
     for week_idx in range(weeks):
@@ -210,7 +216,8 @@ def compute_week_stats(start_date, weeks):
             if items:
                 planned_days += 1
             for item in items:
-                duration = item.get("duration") or 0
+                actual = durations.get(item.get("number"))
+                duration = actual.seconds if actual else item.get("duration") or 0
                 try:
                     total_seconds += int(duration)
                 except Exception:
@@ -499,6 +506,7 @@ def send_playout_schedule(request):
             "rejected": result.rejected,
             "issues": result.issues,
             "blocks": result.blocks,
+            "overlaps": result.overlaps,
             "error": result.error,
         })
     except Exception as e:

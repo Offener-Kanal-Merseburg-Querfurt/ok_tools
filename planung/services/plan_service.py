@@ -129,13 +129,28 @@ def delete_day_plan(*, iso_date, user) -> None:
     _invalidate_planning_cache()
 
 
+# A saved duration that differs by more than this from the file's is shown as changed.
+DURATION_CHANGE_TOLERANCE_SEC = 0.5
+
+
+def _saved_duration(value) -> float | None:
+    """Return a duration stored in a day plan in seconds, if it is a number."""
+    try:
+        return float(value) if value not in (None, "") else None
+    except (TypeError, ValueError):
+        return None
+
+
 def enrich_plan_items(items: list[dict]) -> list[dict]:
     """Enrich stored items with actual license/video metadata."""
     from licenses.models import YouthProtectionWindow
 
+    from planung.services.playout_import_service import actual_durations
+
     license_numbers = [item.get("number") for item in items if item.get("number")]
     licenses_dict = {}
     video_files_dict = {}
+    durations = {}
     youth_windows = YouthProtectionWindow.enforced_windows()
 
     if license_numbers:
@@ -148,6 +163,8 @@ def enrich_plan_items(items: list[dict]) -> list[dict]:
             video_files_dict = {vf.number: vf for vf in video_files if vf.duration}
         except ImportError:
             pass
+        # The same file and duration the playout schedule sends.
+        durations = actual_durations(license_numbers)
 
     enriched_items = []
     for item in items:
@@ -162,13 +179,26 @@ def enrich_plan_items(items: list[dict]) -> list[dict]:
         enriched_item["subtitle"] = license_obj.subtitle or item.get("subtitle", "")
         enriched_item["is_live"] = license_obj.is_live
 
-        duration_seconds = int(license_obj.duration.total_seconds())
-        if getattr(license_obj, "video_file", None) and license_obj.video_file.duration:
-            duration_seconds = int(license_obj.video_file.duration.total_seconds())
-        elif license_number in video_files_dict:
-            duration_seconds = int(video_files_dict[license_number].duration.total_seconds())
+        actual = durations.get(license_number)
+        if actual is not None:
+            duration_seconds = actual.seconds
+        else:
+            duration_seconds = int(license_obj.duration.total_seconds())
+            if getattr(license_obj, "video_file", None) and license_obj.video_file.duration:
+                duration_seconds = int(license_obj.video_file.duration.total_seconds())
+            elif license_number in video_files_dict:
+                duration_seconds = int(video_files_dict[license_number].duration.total_seconds())
 
         enriched_item["duration"] = duration_seconds
+        saved = _saved_duration(item.get("duration"))
+        if actual is not None and saved is not None and abs(saved - actual.seconds) > DURATION_CHANGE_TOLERANCE_SEC:
+            # The file changed since the day was saved (e.g. a rendered _v1
+            # with intro and outro); saving the day keeps the new duration.
+            enriched_item["duration_changed"] = {
+                "saved": saved,
+                "actual": actual.seconds,
+                "filename": actual.filename,
+            }
         enriched_item["license_id"] = license_obj.id
         # Carried along so a plan saved before a window changed is still shown
         # as violating it when the day is reopened.

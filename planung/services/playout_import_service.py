@@ -64,6 +64,9 @@ class PlayoutScheduleResult:
     # One entry per block: external_id, block_id, action, action_label,
     # start_datetime, end_datetime.
     blocks: list[dict[str, Any]] = field(default_factory=list)
+    # Why the day was not sent: rows that overlap with the durations of
+    # their files (see PlayoutSchedule.overlaps).
+    overlaps: list[str] = field(default_factory=list)
 
 
 # One block per broadcast block of the day (planning settings). The id has to
@@ -102,6 +105,63 @@ def _duration_seconds(video_file: Any, license_obj: License) -> float | None:
     if license_duration:
         return license_duration.total_seconds()
     return None
+
+
+def playout_video_files(numbers: list[Any]) -> dict[int, Any]:
+    """Return the video file the playout gets for each license number.
+
+    Previews are left out; a version marked as primary by hand wins,
+    otherwise the newest file (e.g. a rendered ``_v1`` with intro and outro).
+    The schedule, the metadata import and the planning calendar all use this
+    choice, so the calendar plans with the durations the playout gets.
+    """
+    numbers = [number for number in numbers if number]
+    if not numbers:
+        return {}
+    try:
+        VideoFile = apps.get_model("media_files", "VideoFile")
+    except (ImportError, LookupError):
+        return {}
+    chosen: dict[int, Any] = {}
+    video_files = VideoFile.objects.filter(
+        number__in=numbers, is_preview=False,
+    ).select_related("storage_location")
+    for video_file in video_files:
+        existing = chosen.get(video_file.number)
+        if existing and existing.is_manual_primary:
+            continue
+        if not existing or video_file.is_manual_primary:
+            chosen[video_file.number] = video_file
+    return chosen
+
+
+@dataclass(frozen=True)
+class ActualDuration:
+    """The duration a plan row gets in the playout, from its video file."""
+
+    seconds: int
+    filename: str
+
+
+def actual_durations(numbers: list[Any]) -> dict[int, ActualDuration]:
+    """Return the duration sent to the playout for each number with a video file.
+
+    Numbers without a license or video file are missing: their rows keep the
+    duration of the plan, in the schedule as in the calendar.
+    """
+    files = playout_video_files(numbers)
+    if not files:
+        return {}
+    licenses = {lic.number: lic for lic in License.objects.filter(number__in=list(files))}
+    durations = {}
+    for number, video_file in files.items():
+        license_obj = licenses.get(number)
+        if license_obj is None:
+            continue
+        seconds = _duration_seconds(video_file, license_obj)
+        if seconds is not None:
+            durations[number] = ActualDuration(int(seconds), getattr(video_file, "filename", "") or "")
+    return durations
 
 
 def _resolution(video_file: Any) -> str:
@@ -204,21 +264,7 @@ def build_playout_import_items(plan_items: list[dict[str, Any]]) -> list[dict[st
         "profile__media_authority",
     )
     licenses_by_number = {license_obj.number: license_obj for license_obj in licenses}
-
-    video_files_by_number: dict[int, Any] = {}
-    try:
-        VideoFile = apps.get_model("media_files", "VideoFile")
-        video_files = VideoFile.objects.filter(
-            number__in=license_numbers, is_preview=False,
-        ).select_related("storage_location")
-        for video_file in video_files:
-            existing = video_files_by_number.get(video_file.number)
-            if existing and existing.is_manual_primary:
-                continue
-            if not existing or video_file.is_manual_primary:
-                video_files_by_number[video_file.number] = video_file
-    except (ImportError, LookupError):
-        video_files_by_number = {}
+    video_files_by_number = playout_video_files(license_numbers)
 
     payload_items = []
     for plan_item in plan_items:
@@ -442,19 +488,7 @@ def build_playout_schedule_items(plan_items: list[dict[str, Any]]) -> list[dict[
             "category", "profile__media_authority",
         )
         licenses_by_number = {lic.number: lic for lic in licenses}
-        try:
-            VideoFile = apps.get_model("media_files", "VideoFile")
-            video_files = VideoFile.objects.filter(
-                number__in=license_numbers, is_preview=False,
-            ).select_related("storage_location")
-            for vf in video_files:
-                existing = video_files_by_number.get(vf.number)
-                if existing and existing.is_manual_primary:
-                    continue
-                if not existing or vf.is_manual_primary:
-                    video_files_by_number[vf.number] = vf
-        except (ImportError, LookupError):
-            pass
+        video_files_by_number = playout_video_files(license_numbers)
 
     schedule_items: list[dict[str, Any]] = []
     for position, plan_item in enumerate(plan_items, start=1):
@@ -572,6 +606,9 @@ class PlayoutSchedule:
     payload: dict[str, Any]
     # Same shape as the playout's issues (position, reason, title, ...).
     issues: list[dict[str, Any]] = field(default_factory=list)
+    # Rows that overlap with the durations sent, one German sentence each;
+    # a day with overlaps is not sent.
+    overlaps: list[str] = field(default_factory=list)
 
 
 def _local_issue(row: dict[str, Any], reason: str, detail: str) -> dict[str, Any]:
@@ -646,6 +683,9 @@ def build_playout_schedule(
     day_offset = 0
     previous: int | None = None
     current: broadcast_blocks.Block | None = None
+    # (start, row) of every row on the day's clock, for the overlap check;
+    # a row without start follows the previous one.
+    timeline: list[tuple[int, dict[str, Any]]] = []
     for item in build_playout_schedule_items(plan_items):
         row = dict(item)
         clock = broadcast_blocks.seconds_of(_start_time(row.get("start"))) if row.get("start") else None
@@ -653,6 +693,9 @@ def build_playout_schedule(
             row.pop("start", None)
             if current is not None:
                 grouped[current.key].append(row)
+                if timeline:
+                    last_start, last_row = timeline[-1]
+                    timeline.append((last_start + int(last_row.get("duration_sec") or 0), row))
             else:
                 issues.append(_local_issue(
                     row, "missing_start", gettext("outside every broadcast block, not sent"),
@@ -663,6 +706,7 @@ def build_playout_schedule(
             day_offset += broadcast_blocks.DAY_SECONDS
             start += broadcast_blocks.DAY_SECONDS
         previous = start
+        timeline.append((start, row))
         current = broadcast_blocks.block_of(start, blocks)
         if current is not None:
             grouped[current.key].append(row)
@@ -678,7 +722,81 @@ def build_playout_schedule(
         payload["items"] = outside
     if not planned and draft:
         payload["status"] = "draft"
-    return PlayoutSchedule(payload=payload, issues=issues)
+    overlaps = _overlaps(timeline, plan_items)
+    return PlayoutSchedule(payload=payload, issues=issues, overlaps=overlaps)
+
+
+# Overlaps up to this many seconds are rounding, not a conflict.
+OVERLAP_TOLERANCE_SEC = 0.5
+
+
+def _clock_text(seconds: int) -> str:
+    """Return a time of the day (after midnight too) as HH:MM:SS."""
+    return broadcast_blocks.clock(seconds % broadcast_blocks.DAY_SECONDS)
+
+
+def _duration_text(seconds: int) -> str:
+    """Return a duration like the planner shows it: M:SS, or H:MM:SS from an hour."""
+    seconds = int(seconds)
+    if seconds >= 3600:
+        return f"{seconds // 3600}:{seconds % 3600 // 60:02d}:{seconds % 60:02d}"
+    return f"{seconds // 60}:{seconds % 60:02d}"
+
+
+def _row_name(row: dict[str, Any]) -> str:
+    """Return title and number of a schedule row for a message."""
+    title = str(row.get("title") or row.get("filename") or gettext("(no title)"))
+    number = row.get("media_id")
+    return gettext("%(title)s (No. %(number)s)") % {"title": title, "number": number} if number else title
+
+
+def _overlaps(timeline: list[tuple[int, dict[str, Any]]], plan_items: list[dict[str, Any]]) -> list[str]:
+    """Describe every row that runs into a later one with the durations sent.
+
+    The playout refuses a block with overlapping items, so the day is not
+    sent; the message says when the file is longer than the plan thought.
+    """
+    messages = []
+    latest: tuple[int, dict[str, Any]] | None = None  # row that ends last so far
+    for start, row in sorted(timeline, key=lambda entry: entry[0]):
+        if latest is not None:
+            other_start, other = latest
+            other_end = other_start + int(other.get("duration_sec") or 0)
+            if other_end - start > OVERLAP_TOLERANCE_SEC:
+                message = gettext(
+                    "Not sent: %(item)s, %(start)s–%(end)s, overlaps %(other)s from %(other_start)s"
+                ) % {
+                    "item": _row_name(other),
+                    "start": _clock_text(other_start),
+                    "end": _clock_text(other_end),
+                    "other": _row_name(row),
+                    "other_start": _clock_text(start),
+                }
+                planned = _planned_duration(other, plan_items)
+                sent = int(other.get("duration_sec") or 0)
+                if planned is not None and sent - planned > OVERLAP_TOLERANCE_SEC:
+                    message += gettext(
+                        " – the file is longer than in the plan (%(actual)s instead of %(planned)s)."
+                    ) % {"actual": _duration_text(sent), "planned": _duration_text(planned)}
+                else:
+                    message += "."
+                messages.append(message)
+        end = start + int(row.get("duration_sec") or 0)
+        if latest is None or end > latest[0] + int(latest[1].get("duration_sec") or 0):
+            latest = (start, row)
+    return messages
+
+
+def _planned_duration(row: dict[str, Any], plan_items: list[dict[str, Any]]) -> int | None:
+    """Return the duration a schedule row has in the saved plan."""
+    position = row.get("position")
+    if not isinstance(position, int) or not 1 <= position <= len(plan_items):
+        return None
+    duration = plan_items[position - 1].get("duration")
+    try:
+        return int(duration) if duration is not None else None
+    except (TypeError, ValueError):
+        return None
 
 
 def build_playout_schedule_payload(
@@ -772,6 +890,19 @@ def send_playout_schedule(
         )
 
     schedule = build_playout_schedule(plan_date, plan_items, draft, planned)
+    if schedule.overlaps:
+        # The playout would refuse the blocks; nothing is sent for this day.
+        logger.warning(
+            "Playout schedule for %s not sent, overlaps: %s", plan_date, "; ".join(schedule.overlaps),
+        )
+        return PlayoutScheduleResult(
+            configured=True,
+            sent=0,
+            created=None,
+            error=gettext("The day was not sent because items overlap with the durations of their files."),
+            issues=schedule.issues,
+            overlaps=schedule.overlaps,
+        )
     payload = schedule.payload
     sent = len(_payload_rows(payload))
 
