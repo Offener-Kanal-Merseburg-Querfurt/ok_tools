@@ -89,6 +89,7 @@ BLOCK_ACTION_LABELS = {
     "updated": _("block updated"),
     "deleted": _("block deleted"),
     "not_found": _("no block to delete"),
+    "rejected": _("block not taken, it stays as it was"),
 }
 
 

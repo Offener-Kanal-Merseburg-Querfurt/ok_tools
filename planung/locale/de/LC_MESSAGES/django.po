@@ -1649,3 +1649,6 @@ msgid ""
 msgstr ""
 "%(item)s, %(start)s–%(end)s, überschneidet sich mit %(other)s, "
 "%(other_start)s–%(other_end)s."
+
+msgid "block not taken, it stays as it was"
+msgstr "Block nicht übernommen, bleibt unverändert"

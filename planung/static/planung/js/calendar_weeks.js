@@ -2184,8 +2184,13 @@
         return;
       }
       var parts = [];
+      // A block Ondea did not take (all or nothing) stays as it was there:
+      // as visible as the items it did not take.
+      var rejectedBlocks = [];
       (response.blocks || []).forEach(function (block) {
-        if (block.action_label) {
+        if (block.action === 'rejected') {
+          rejectedBlocks.push(block);
+        } else if (block.action_label) {
           parts.push(block.action_label);
         }
       });
@@ -2200,6 +2205,15 @@
       }
       $box.append($('<div class="playout-schedule-result__summary">')
         .text(gettext('Playout schedule sent.') + (parts.length ? ' ' + parts.join(' · ') : '')));
+      if (rejectedBlocks.length) {
+        $box.addClass('playout-schedule-result--error');
+        var $rejected = $('<ul class="playout-schedule-result__issues">');
+        rejectedBlocks.forEach(function (block) {
+          $rejected.append($('<li>').text(
+            (block.external_id || '') + ': ' + (block.action_label || block.action)));
+        });
+        $box.append($rejected);
+      }
       var issues = response.issues || [];
       if (issues.length) {
         $box.addClass('playout-schedule-result--error');

@@ -807,3 +807,18 @@ def test__playout_schedule__accepts_old_unmatched_and_rejected_lists():
         (1, "unmatched", "A"),
         (2, "overlap", "B"),
     ]
+
+
+@pytest.mark.django_db
+def test__playout_schedule__rejected_block_is_reported():
+    """Ondea takes a block whole or not at all; a rejected block is labelled as unchanged."""
+    from django.utils import translation
+
+    with translation.override("de"):
+        blocks = playout_import_service._parse_blocks({"blocks": [
+            {"external_id": "oktools-plan-2026-12-20-tagesblock", "block_id": 812, "action": "rejected"},
+            {"external_id": "oktools-plan-2026-12-20-abendblock", "block_id": 813, "action": "updated"},
+        ]})
+
+    assert [(b["action"], b["block_id"]) for b in blocks] == [("rejected", 812), ("updated", 813)]
+    assert blocks[0]["action_label"] == "Block nicht übernommen, bleibt unverändert"
