@@ -195,14 +195,18 @@ def validate_day_plan_payload(data: dict) -> ValidatedPlanPayload:
 
         schedule_slots.append((idx, start_seconds, start_seconds + duration_int, raw_item))
 
-        normalized_items.append(
-            {
-                **raw_item,
-                "number": number_int,
-                "start": start,
-                "duration": duration_int,
-            }
-        )
+        normalized = {
+            **raw_item,
+            "number": number_int,
+            "start": start,
+            "duration": duration_int,
+        }
+        # A start set by hand in the planning calendar; automatic placing
+        # leaves it alone. Stored only when set, so older plans read as before.
+        normalized.pop("manual_time", None)
+        if raw_item.get("manual_time") is True:
+            normalized["manual_time"] = True
+        normalized_items.append(normalized)
 
     # Overlap detection: compare each row with the one reaching furthest so
     # far, so a long row that covers several later ones is found too.

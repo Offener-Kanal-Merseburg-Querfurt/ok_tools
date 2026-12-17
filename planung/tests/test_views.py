@@ -357,3 +357,68 @@ def test__planung__config_admin_edits_broadcast_blocks(admin_client):
 
     assert response.status_code == 200
     assert "broadcast_blocks-TOTAL_FORMS" in response.content.decode()
+
+
+@pytest.mark.django_db
+@override_settings(
+    CACHES={"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}},
+)
+def test__planung__manual_time_flag_is_saved_and_loaded(client, staff_user, license_obj):
+    """A start set by hand keeps its flag through save, reload and copying the day."""
+    client.force_login(staff_user)
+    payload = {
+        "date": "2026-12-16",
+        "items": [
+            {"number": license_obj.number, "start": "10:00:00", "duration": 600},
+            {"number": license_obj.number + 1, "start": "10:50:00", "duration": 600, "manual_time": True},
+            {"number": license_obj.number + 2, "start": "11:10:00", "duration": 600, "manual_time": "yes"},
+        ],
+        "draft": True,
+    }
+    response = client.post(reverse("save_day_plan"), data=payload, content_type="application/json")
+    assert response.status_code == 200
+
+    stored = TagesPlan.objects.get(datum="2026-12-16").json_plan["items"]
+    assert [item.get("manual_time") for item in stored] == [None, True, None]
+
+    loaded = client.get("/api/day-plan/2026-12-16/").json()["items"]
+    assert [item.get("manual_time") for item in loaded] == [None, True, None]
+
+    response = client.post(
+        reverse("planning_copy_plan"),
+        data={"source_date": "2026-12-16", "target_date": "2026-12-17"},
+        content_type="application/json",
+    )
+    assert response.status_code == 200
+    copied = TagesPlan.objects.get(datum="2026-12-17").json_plan["items"]
+    assert [item.get("manual_time") for item in copied] == [None, True, None]
+
+
+@pytest.mark.django_db
+def test__planung__old_plan_without_manual_flag_loads_unchanged(client, staff_user, license_obj):
+    """Plans saved before the flag existed have no manual rows (all automatic)."""
+    client.force_login(staff_user)
+    TagesPlan.objects.create(
+        datum="2026-12-18",
+        json_plan={"items": [{"number": license_obj.number, "start": "10:00:00", "duration": 600}]},
+    )
+
+    loaded = client.get("/api/day-plan/2026-12-18/").json()["items"]
+    assert "manual_time" not in loaded[0]
+
+
+@pytest.mark.django_db
+def test__planung__manual_time_flag_not_sent_to_playout(license_obj):
+    """The flag is planning-only; the playout gets no manual_time (and no fixed)."""
+    from datetime import date
+    from planung.services.playout_import_service import _payload_rows
+    from planung.services.playout_import_service import build_playout_schedule_payload
+
+    payload = build_playout_schedule_payload(
+        date(2026, 12, 16),
+        [{"number": license_obj.number, "start": "18:00:00", "duration": 600, "manual_time": True}],
+        draft=False, planned=True,
+    )
+    row = _payload_rows(payload)[0]
+    assert "manual_time" not in row
+    assert "fixed" not in row

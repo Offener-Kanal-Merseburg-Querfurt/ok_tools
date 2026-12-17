@@ -789,9 +789,10 @@
                     const $input = $row.find('.start-time-input');
                     setDesiredTime($input, startTimeDisplay);
                     $input.data('internal-time', startTimeWithSeconds);
-                    // Check if time is outside block - if so, mark as manual
+                    // A time set by hand stays protected after saving; a time
+                    // outside every block counts as set by hand too
                     const startSec = timeToSeconds(startTimeWithSeconds);
-                    if (isOutsideBlocks(startSec)) {
+                    if (item.manual_time === true || isOutsideBlocks(startSec)) {
                       $input.data('manual-time', true);
                     } else {
                       $input.data('manual-time', false);
@@ -1676,6 +1677,11 @@
               sender_responsible: $row.find('td.sender-responsible').text(),
               license_id: $row.data('license-id') || null
           };
+          // Saved so that a time set by hand is still protected from the
+          // automatic placing when the day is opened again.
+          if ($input.data('manual-time') === true) {
+            item.manual_time = true;
+          }
 
           items.push(item);
       });
