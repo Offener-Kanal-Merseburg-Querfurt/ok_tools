@@ -351,7 +351,8 @@ fertig ist.
 
 Kachel *Planungskonfiguration*.
 
-**Sendeblöcke.** Unten auf der Seite stehen die Sendeblöcke eines Tages, zum
+**Sendeblöcke.** Im Bereich *Sendeblöcke* stehen zusammen die Sendeblöcke eines
+Tages, die Farbe je Wochentag und eine Vorschau der Woche. Sendeblöcke sind zum
 Beispiel ein Tagesblock 10:00–14:00 und ein Abendblock 18:00–22:00 (Name,
 Beginn, Ende). Ein Ende vor oder gleich dem Beginn liegt nach Mitternacht.
 Blöcke dürfen aneinanderstoßen, sich aber nicht überschneiden; die Seite lässt
@@ -362,12 +363,20 @@ Organisation. Der Planungskalender zeigt alle Blöcke; „außerhalb des Blocks�
 freie Zeit, große Lücken und die Wochenstatistik zählen alle Blöcke zusammen,
 und automatisch gesetzte Beiträge überspringen die Pause zwischen zwei Blöcken.
 
-**Farben der Sendeblöcke je Wochentag.** Je Wochentag eine Farbe (Farbwähler),
+**Farbe je Wochentag.** Je Wochentag eine Farbe (Farbwähler in einer Reihe),
 voreingestellt Montag blau, Dienstag rot, Mittwoch grün, Donnerstag orange,
 Freitag lila, Samstag gelb, Sonntag türkis. Alle Blöcke eines Tages erscheinen
 im Playout-Kalender in dieser Farbe; ein Block über Mitternacht behält die
 Farbe seines Plantags. Der Planungskalender zeigt die Farbe als Linie unter
 dem Wochentag.
+
+**Vorschau im Playout.** Darunter zeigt eine Tabelle die kommende Woche so, wie
+das Playout sie bekommt: je Block eine Zeile, je Wochentag eine Spalte, jedes
+Feld in der Farbe des Wochentags mit dem Namen („Prime 18-20 Mo 21.12.2026“)
+und der Zeit. Ohne Sendeblöcke steht dort der eine „Sendeblock“. Die Vorschau
+ändert sich sofort beim Ändern einer Farbe, eines Namens oder einer Zeit und
+beim Hinzufügen oder Löschen eines Blocks; übernommen wird erst mit
+*Speichern*.
 
 **Playout-Import und Sendeplan.** Im Tagesplan schicken die Knöpfe
 *Metadaten senden* und *Sendeplan senden* die Angaben der geplanten Videos und

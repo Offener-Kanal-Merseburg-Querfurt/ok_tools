@@ -511,6 +511,9 @@ class PlanungConfigAdmin(SecretFieldsMixin, ModelAdmin):
 
     secret_fields = ('playout_import_api_key', 'anchor_render_api_key')
     inlines = (BroadcastBlockInline,)
+    # Shows the broadcast blocks, their weekday colours and a week preview
+    # together in place of the colour fieldset.
+    change_form_template = "admin/planung/planungconfig/change_form.html"
 
     fieldsets = (
         (_('Playout Import'), {
@@ -542,7 +545,8 @@ class PlanungConfigAdmin(SecretFieldsMixin, ModelAdmin):
                 'broadcast start to end of the organization settings.'
             ),
         }),
-        (_('Colours of the broadcast blocks per weekday'), {
+        (_('Colour per weekday'), {
+            'classes': ('ok-block-colors',),
             'fields': (
                 ('block_color_mo', 'block_color_di', 'block_color_mi', 'block_color_do'),
                 ('block_color_fr', 'block_color_sa', 'block_color_so'),
@@ -598,6 +602,28 @@ class PlanungConfigAdmin(SecretFieldsMixin, ModelAdmin):
                 "style": "width: 4rem; height: 2.25rem; padding: 2px; cursor: pointer;",
             })
         return super().formfield_for_dbfield(db_field, request, **kwargs)
+
+    def change_view(self, request, object_id, form_url="", extra_context=None):
+        """Add the week preview of the broadcast blocks as the playout shows them."""
+        config = PlanungConfig.get_config()
+        today = date.today()
+        monday = today + timedelta(days=(7 - today.weekday()) % 7)
+        colors = [getattr(config, field).lower() for field in BLOCK_COLOR_FIELDS]
+        preview = broadcast_blocks.week_preview(broadcast_blocks.get_blocks(), colors, monday)
+        default = broadcast_blocks.default_block()
+        preview["script"] = {
+            "days": [
+                {"short": day["short"], "date": day["date"], "field": field}
+                for day, field in zip(preview["days"], BLOCK_COLOR_FIELDS)
+            ],
+            "default": {
+                "name": default.name,
+                "start": broadcast_blocks.clock(default.start)[:5],
+                "end": broadcast_blocks.clock(default.end)[:5],
+            },
+        }
+        extra_context = {**(extra_context or {}), "block_preview": preview}
+        return super().change_view(request, object_id, form_url, extra_context)
 
     def save_related(self, request, form, formsets, change):
         """Save the blocks and drop the cached calendar, which shows them."""

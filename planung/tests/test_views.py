@@ -375,6 +375,73 @@ def test__planung__config_admin_shows_weekday_colour_pickers(admin_client):
 
 
 @pytest.mark.django_db
+def test__planung__config_admin_groups_blocks_colours_and_preview(admin_client):
+    """Blocks, weekday colours and the week preview stand together, the preview as in the playout."""
+    from freezegun import freeze_time
+    from planung.models import BroadcastBlock
+    from planung.models import PlanungConfig
+
+    config = PlanungConfig.get_config()
+    config.block_color_di = "#00AA00"
+    config.save()
+    BroadcastBlock.objects.create(config=config, name="Prime 18-20", start="18:00", end="20:00")
+    BroadcastBlock.objects.create(config=config, name="Tagesblock", start="10:00", end="14:00")
+
+    with freeze_time("2026-12-17"):  # Thursday: the preview starts Monday 21.12.
+        html = admin_client.get(reverse("admin:planung_planungconfig_change", args=[1])).content.decode()
+
+    assert html.count('name="broadcast_blocks-TOTAL_FORMS"') == 1
+    group = html.index('id="broadcast-block-settings"')
+    inline = html.index('name="broadcast_blocks-TOTAL_FORMS"')
+    colours = html.index('name="block_color_mo"')
+    preview = html.index('id="block-week-preview"')
+    assert group < inline < colours < preview
+    assert html.index("Prime 18-20 Mo 21.12.2026") < html.index("Prime 18-20 So 27.12.2026")
+    assert html.index("Tagesblock Mo 21.12.2026") < html.index("Prime 18-20 Mo 21.12.2026")
+    assert "background: #2563eb30; border-left: 4px solid #2563eb" in html
+    assert "background: #00aa0030; border-left: 4px solid #00aa00" in html
+    assert "18:00–20:00" in html
+    assert '"field": "block_color_mo"' in html
+
+
+@pytest.mark.django_db
+def test__planung__config_admin_preview_without_blocks_shows_sendeblock(admin_client):
+    """Without blocks the preview has the one Sendeblock from the organization's broadcast times."""
+    from freezegun import freeze_time
+    from planung.models import PlanungConfig
+
+    PlanungConfig.get_config()
+    with patch.multiple(
+        "registration.organization_config",
+        get_broadcast_start=lambda: "06:00",
+        get_broadcast_end=lambda: "23:00",
+    ), freeze_time("2026-12-21"):  # a Monday starts its own week
+        html = admin_client.get(reverse("admin:planung_planungconfig_change", args=[1])).content.decode()
+
+    assert "Sendeblock Mo 21.12.2026" in html
+    assert "Sendeblock So 27.12.2026" in html
+    assert "06:00–23:00" in html
+
+
+def test__planung__week_preview_rows_by_start_with_playout_names():
+    """The preview has one row per block by start, the playout name and weekday colour per cell."""
+    from datetime import date
+    from planung.services import broadcast_blocks
+
+    blocks = [
+        broadcast_blocks.make_block("abend", "Abend", "18:00", "02:00"),
+        broadcast_blocks.make_block("tag", "Tag", "10:00", "14:00"),
+    ]
+    colors = ["#000001", "#000002", "#000003", "#000004", "#000005", "#000006", "#000007"]
+    preview = broadcast_blocks.week_preview(blocks, colors, date(2026, 12, 21))
+
+    assert [day["short"] for day in preview["days"]] == ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]
+    assert [row["name"] for row in preview["rows"]] == ["Tag", "Abend"]
+    assert preview["rows"][1]["time"] == "18:00–02:00"
+    assert preview["rows"][1]["cells"][3] == {"name": "Abend Do 24.12.2026", "color": "#000004"}
+
+
+@pytest.mark.django_db
 def test__planung__config_admin_form_validates_weekday_colours(rf, admin_user):
     """The admin form keeps a valid colour and rejects one that is not #RRGGBB."""
     from django.contrib import admin

@@ -192,3 +192,32 @@ def day_name(name: str, plan_date: date) -> str:
     A block past midnight carries the day of its plan.
     """
     return f"{name} {WEEKDAYS_DE[plan_date.weekday()]} {plan_date.strftime('%d.%m.%Y')}"
+
+
+def week_preview(blocks: list[Block], colors: list[str], monday: date) -> dict[str, Any]:
+    """Return how a week of blocks looks in the playout, for the settings page.
+
+    One row per block in order of start, one column per weekday from
+    ``monday``; each cell has the name sent to the playout and the colour
+    of its weekday.
+    """
+    from datetime import timedelta
+
+    dates = [monday + timedelta(days=offset) for offset in range(7)]
+    days = [
+        {"short": WEEKDAYS_DE[index], "date": day.strftime("%d.%m.%Y"), "color": colors[index]}
+        for index, day in enumerate(dates)
+    ]
+    rows = [
+        {
+            "name": block.name,
+            "time": f"{clock(block.start)[:5]}–{clock(block.end)[:5]}",
+            "cells": [
+                {"name": day_name(block.name, day), "color": colors[index]}
+                for index, day in enumerate(dates)
+            ],
+        }
+        for block in sorted(blocks, key=lambda block: block.start)
+    ]
+    return {"days": days, "rows": rows}
+

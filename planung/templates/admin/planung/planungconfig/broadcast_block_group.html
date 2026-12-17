@@ -1,0 +1,166 @@
+{% load i18n %}
+<div id="broadcast-block-settings" class="mb-8 rounded-default border border-base-200 p-4 dark:border-base-800">
+    {% for inline_admin_formset in inline_admin_formsets %}
+        {% if inline_admin_formset.formset.prefix == "broadcast_blocks" %}
+            {% include inline_admin_formset.opts.template %}
+        {% endif %}
+    {% endfor %}
+
+    {# The seven weekday colours in one row, one picker per weekday. #}
+    <fieldset class="module mb-6" aria-labelledby="block-colours-heading">
+        <h2 id="block-colours-heading" class="bg-base-100 flex flex-row font-semibold h-[38px] gap-1 items-center mb-4 px-3 rounded-default text-important dark:bg-white/[.02]">{{ fieldset.name }}</h2>
+        {% if fieldset.description %}
+            <p class="leading-relaxed max-w-4xl text-subtle mb-4">{{ fieldset.description }}</p>
+        {% endif %}
+        <div style="display: flex; flex-wrap: wrap; gap: 0.75rem 1.5rem; padding: 0 0.75rem;">
+            {% for line in fieldset %}{% for field in line %}
+                <div class="ok-block-colour" style="display: flex; flex-direction: column; gap: 0.25rem; min-width: 5.5rem;">
+                    <label for="{{ field.field.id_for_label }}" style="font-weight: 600;">{{ field.field.label }}</label>
+                    {{ field.field }}
+                    {% if field.field.errors %}<div class="errors text-red-600 dark:text-red-500" style="font-size: 0.75rem;">{{ field.field.errors|join:" " }}</div>{% endif %}
+                </div>
+            {% endfor %}{% endfor %}
+        </div>
+    </fieldset>
+
+    {% if block_preview %}
+    <section id="block-week-preview" class="module" aria-labelledby="block-week-preview-heading">
+        <h2 id="block-week-preview-heading" class="bg-base-100 flex flex-row font-semibold h-[38px] gap-1 items-center mb-4 px-3 rounded-default text-important dark:bg-white/[.02]">{% trans "Preview in the playout" %}</h2>
+        <p class="leading-relaxed max-w-4xl text-subtle mb-4">
+            {% trans "Names and colours as the playout gets them for the coming week; changes show here at once and are kept with Save." %}
+        </p>
+        <div style="overflow-x: auto;">
+            <table class="ok-block-preview" style="width: 100%; border-collapse: separate; border-spacing: 4px; font-size: 0.8125rem;">
+                <thead>
+                    <tr>
+                        <th scope="col" style="text-align: left; font-weight: 600; padding: 4px 6px;">{% trans "Block" %}</th>
+                        {% for day in block_preview.days %}
+                            <th scope="col" style="text-align: left; font-weight: 600; padding: 4px 6px; white-space: nowrap;">
+                                {{ day.short }} <span class="text-subtle" style="font-weight: 400;">{{ day.date|slice:":6" }}</span>
+                            </th>
+                        {% endfor %}
+                    </tr>
+                </thead>
+                <tbody id="block-week-preview-rows">
+                    {% for row in block_preview.rows %}
+                        <tr>
+                            <th scope="row" style="text-align: left; font-weight: 600; padding: 4px 6px; white-space: nowrap; vertical-align: top;">
+                                {{ row.name }}<br><span class="text-subtle" style="font-weight: 400;">{{ row.time }}</span>
+                            </th>
+                            {% for cell in row.cells %}
+                                <td style="background: {{ cell.color }}30; border-left: 4px solid {{ cell.color }}; border-radius: 4px; padding: 6px 8px; vertical-align: top; min-width: 9rem;">
+                                    <div style="font-weight: 600;">{{ cell.name }}</div>
+                                    <div class="text-subtle">{{ row.time }}</div>
+                                </td>
+                            {% endfor %}
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+    {{ block_preview.script|json_script:"blockWeekPreviewData" }}
+    <script>
+    (function () {
+        var data = JSON.parse(document.getElementById('blockWeekPreviewData').textContent);
+        var HEX = /^#[0-9a-fA-F]{6}$/;
+        var body = document.getElementById('block-week-preview-rows');
+        var group = document.getElementById('broadcast-block-settings');
+
+        function clockOf(value) {
+            var match = /^\s*(\d{1,2}):?(\d{2})/.exec(value || '');
+            if (!match || +match[1] > 23 || +match[2] > 59) { return null; }
+            return (match[1].length === 1 ? '0' : '') + match[1] + ':' + match[2];
+        }
+
+        function blocks() {
+            var rows = [];
+            group.querySelectorAll('input[name^="broadcast_blocks-"][name$="-name"]').forEach(function (input) {
+                var prefix = input.name.slice(0, -'-name'.length);
+                if (prefix.indexOf('__prefix__') !== -1) { return; }
+                var field = function (suffix) { return group.querySelector('[name="' + prefix + '-' + suffix + '"]'); };
+                var removed = field('DELETE');
+                if (removed && removed.checked) { return; }
+                var start = field('start'), end = field('end');
+                var name = input.value.trim();
+                if (!name && !(start && start.value) && !(end && end.value)) { return; }
+                rows.push({
+                    name: name || '?',
+                    start: clockOf(start && start.value),
+                    end: clockOf(end && end.value),
+                });
+            });
+            if (!rows.length) { rows.push(data.default); }
+            rows.sort(function (a, b) { return (a.start || '99').localeCompare(b.start || '99'); });
+            return rows;
+        }
+
+        function colours() {
+            return data.days.map(function (day) {
+                var input = document.querySelector('[name="' + day.field + '"]');
+                var value = input ? input.value : '';
+                return HEX.test(value) ? value.toLowerCase() : '#888888';
+            });
+        }
+
+        function cell(tag, styles) {
+            var el = document.createElement(tag);
+            el.setAttribute('style', styles);
+            return el;
+        }
+
+        function line(text, subtle, bold) {
+            var el = document.createElement('div');
+            if (subtle) { el.className = 'text-subtle'; }
+            if (bold) { el.style.fontWeight = '600'; }
+            el.textContent = text;
+            return el;
+        }
+
+        function render() {
+            var colors = colours();
+            body.textContent = '';
+            blocks().forEach(function (block) {
+                var time = (block.start || '?') + '–' + (block.end || '?');
+                var tr = document.createElement('tr');
+                var head = cell('th', 'text-align:left;font-weight:600;padding:4px 6px;white-space:nowrap;vertical-align:top;');
+                head.scope = 'row';
+                head.appendChild(document.createTextNode(block.name));
+                head.appendChild(document.createElement('br'));
+                var sub = document.createElement('span');
+                sub.className = 'text-subtle';
+                sub.style.fontWeight = '400';
+                sub.textContent = time;
+                head.appendChild(sub);
+                tr.appendChild(head);
+                data.days.forEach(function (day, index) {
+                    var color = colors[index];
+                    var td = cell('td', 'background:' + color + '30;border-left:4px solid ' + color +
+                        ';border-radius:4px;padding:6px 8px;vertical-align:top;min-width:9rem;');
+                    td.appendChild(line(block.name + ' ' + day.short + ' ' + day.date, false, true));
+                    td.appendChild(line(time, true, false));
+                    tr.appendChild(td);
+                });
+                body.appendChild(tr);
+            });
+        }
+
+        var pending = null;
+        function later() {
+            if (pending) { return; }
+            pending = window.requestAnimationFrame(function () { pending = null; render(); });
+        }
+        document.addEventListener('input', later);
+        document.addEventListener('change', later);
+        // Rows added or removed in the inline (not the preview itself).
+        var inline = document.getElementById('broadcast_blocks-group');
+        if (inline) { new MutationObserver(later).observe(inline, { childList: true, subtree: true }); }
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', render);
+        } else {
+            render();
+        }
+    })();
+    </script>
+    {% endif %}
+</div>

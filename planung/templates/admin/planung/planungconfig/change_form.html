@@ -1,0 +1,23 @@
+{% extends "admin/change_form.html" %}
+{% comment %}
+Planning configuration: the broadcast blocks, their colour per weekday and a
+week preview are shown together where the colour fieldset stands.
+{% endcomment %}
+
+{% block field_sets %}
+    {% for fieldset in adminform %}
+        {% if "ok-block-colors" in fieldset.classes %}
+            {% include "admin/planung/planungconfig/broadcast_block_group.html" %}
+        {% else %}
+            {% include "admin/includes/fieldset.html" %}
+        {% endif %}
+    {% endfor %}
+{% endblock %}
+
+{% block inline_field_sets %}
+    {% for inline_admin_formset in inline_admin_formsets %}
+        {% if inline_admin_formset.formset.prefix != "broadcast_blocks" %}
+            {% include inline_admin_formset.opts.template %}
+        {% endif %}
+    {% endfor %}
+{% endblock %}

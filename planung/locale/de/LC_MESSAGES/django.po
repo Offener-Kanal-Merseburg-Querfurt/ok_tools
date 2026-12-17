@@ -1677,8 +1677,8 @@ msgstr "Sonntag"
 msgid "Enter a colour as #RRGGBB, e.g. #2563eb."
 msgstr "Farbe als #RRGGBB eingeben, z. B. #2563eb."
 
-msgid "Colours of the broadcast blocks per weekday"
-msgstr "Farben der Sendeblöcke je Wochentag"
+msgid "Colour per weekday"
+msgstr "Farbe je Wochentag"
 
 msgid ""
 "Every broadcast block of a day is shown in the playout calendar in the "
@@ -1688,3 +1688,16 @@ msgstr ""
 "Jeder Sendeblock eines Tages wird im Playout-Kalender in der Farbe seines "
 "Wochentags angezeigt, z. B. Montag blau, Dienstag rot. Ein Block über "
 "Mitternacht behält die Farbe seines Plantags."
+
+msgid "Preview in the playout"
+msgstr "Vorschau im Playout"
+
+msgid "Block"
+msgstr "Block"
+
+msgid ""
+"Names and colours as the playout gets them for the coming week; changes show "
+"here at once and are kept with Save."
+msgstr ""
+"Namen und Farben, wie das Playout sie für die kommende Woche bekommt; "
+"Änderungen erscheinen hier sofort und werden mit Speichern übernommen."

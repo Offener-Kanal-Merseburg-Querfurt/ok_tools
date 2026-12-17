@@ -1,3 +1,11 @@
+2026-12-17 (Version 4.98.1)
+==========================
+
+Unterbrechung: Web-Oberfläche ~1 Min
+Datenbank: keine Änderung
+
+* Fixed: on *Planungskonfiguration* the broadcast blocks stood at the bottom of the page and their weekday colours in the middle, so they did not look related. Blocks, the colour per weekday (now one row of seven pickers) and a new preview of the coming week are now together in one place. The preview has one row per block and one column per weekday, each cell in the weekday's colour (background and stripe on the left, as in the playout calendar) with the name exactly as the playout gets it ("Prime 18-20 Mo 21.12.2026") and the time; without blocks it shows the one "Sendeblock" from the organization's broadcast times. It changes at once when a colour, a block name or time is changed, or a block added or removed, before saving.
+
 2026-12-17 (Version 4.98.0)
 ==========================
 
