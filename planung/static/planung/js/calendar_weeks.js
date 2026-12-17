@@ -184,6 +184,27 @@
       return false;
     }
 
+    // Gap row between two items. Only the part of the gap inside a broadcast
+    // block is free time to fill: a gap that runs past a block's end counts
+    // up to that end, one wholly in the pause between blocks gets no row.
+    function gapRowHtml(gapStart, gapEnd) {
+      var gapDuration = secondsInBlocks(gapStart, gapEnd);
+      if (gapDuration <= 0) return '';
+      var gapMins = Math.floor(gapDuration / 60);
+      var gapSecs = gapDuration % 60;
+      var gapFormatted = gapMins + ':' + gapSecs.toString().padStart(2, '0');
+
+      var gapClass = gapDuration >= 300 ? 'gap-row-large' : 'gap-row-small';
+      var gapLabel = gapDuration >= 300 ? '⬇ ' + gettext('Large gap') : '⬇ ' + gettext('Gap');
+      var gapSuffix = gapDuration >= 300 ? ' ' + gettext('free (can add video)') : ' ' + gettext('free');
+
+      return '<tr class="gap-row ' + gapClass + '">' +
+        '<td colspan="2" style="text-align:center; font-weight: bold;">' + gapLabel + '</td>' +
+        '<td colspan="5" style="text-align:center;">' + gapFormatted + gapSuffix + '</td>' +
+        '<td></td>' +
+        '</tr>';
+    }
+
     // The first moment at or after pos inside a block: automatic placing
     // jumps the pause between two blocks.
     function nextInBlock(pos) {
@@ -747,24 +768,9 @@
           
           // Show gap between previous video and this one (if any)
           if (i > 0 && item.start > previousEnd) {
-            var gapDuration = item.start - previousEnd;
-            var gapMins = Math.floor(gapDuration / 60);
-            var gapSecs = gapDuration % 60;
-            var gapFormatted = gapMins + ':' + gapSecs.toString().padStart(2, '0');
-            
-            var gapClass = gapDuration >= 300 ? 'gap-row-large' : 'gap-row-small';
-            var gapLabel = gapDuration >= 300 ? '⬇ ' + gettext('Large gap') : '⬇ ' + gettext('Gap');
-            var gapSuffix = gapDuration >= 300 ? ' ' + gettext('free (can add video)') : ' ' + gettext('free');
-            
-            var gapRow = '<tr class="gap-row ' + gapClass + '">' +
-              '<td colspan="2" style="text-align:center; font-weight: bold;">' + gapLabel + '</td>' +
-              '<td colspan="5" style="text-align:center;">' + gapFormatted + gapSuffix + '</td>' +
-              '<td></td>' +
-              '</tr>';
-            
-            item.$row.before(gapRow);
+            item.$row.before(gapRowHtml(previousEnd, item.start));
           }
-          
+
           previousEnd = item.end;
           continue;
         }
@@ -772,22 +778,7 @@
         // Show gap between previous video and this one (if any)
         // Only show if there was a previous event (previousEnd > 0)
         if (previousEnd > 0 && item.start > previousEnd) {
-          var gapDuration = item.start - previousEnd;
-          var gapMins = Math.floor(gapDuration / 60);
-          var gapSecs = gapDuration % 60;
-          var gapFormatted = gapMins + ':' + gapSecs.toString().padStart(2, '0');
-          
-          var gapClass = gapDuration >= 300 ? 'gap-row-large' : 'gap-row-small';
-          var gapLabel = gapDuration >= 300 ? '⬇ ' + gettext('Large gap') : '⬇ ' + gettext('Gap');
-          var gapSuffix = gapDuration >= 300 ? ' ' + gettext('free (can add video)') : ' ' + gettext('free');
-          
-          var gapRow = '<tr class="gap-row ' + gapClass + '">' +
-            '<td colspan="2" style="text-align:center; font-weight: bold;">' + gapLabel + '</td>' +
-            '<td colspan="5" style="text-align:center;">' + gapFormatted + gapSuffix + '</td>' +
-            '<td></td>' +
-            '</tr>';
-          
-          item.$row.before(gapRow);
+          item.$row.before(gapRowHtml(previousEnd, item.start));
         }
 
         // Add video time (only the part within the blocks)
