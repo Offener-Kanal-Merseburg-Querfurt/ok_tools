@@ -1,4 +1,5 @@
 from django.conf import settings
+from django.core.validators import RegexValidator
 from django.db import models
 from django.utils.translation import gettext_lazy as _
 from planung.services import program_mail_service as mail_defaults
@@ -91,6 +92,16 @@ class PlanChangeLog(models.Model):
     def __str__(self):
         """Return compact, human-readable log summary."""
         return f"{self.plan_date.isoformat()} • {self.action}"
+
+
+# Weekday colour fields of PlanungConfig, Monday first like date.weekday().
+BLOCK_COLOR_FIELDS = (
+    "block_color_mo", "block_color_di", "block_color_mi", "block_color_do",
+    "block_color_fr", "block_color_sa", "block_color_so",
+)
+BLOCK_COLOR_VALIDATOR = RegexValidator(
+    r"^#[0-9a-fA-F]{6}$", message=_("Enter a colour as #RRGGBB, e.g. #2563eb."),
+)
 
 
 class PlanungConfig(models.Model):
@@ -281,6 +292,49 @@ class PlanungConfig(models.Model):
         verbose_name=_("Webhook HMAC secret"),
         help_text=_("Shared secret for HMAC-SHA256 verification of incoming webhooks."),
     )
+    # Colour of every broadcast block of a day in the playout, by weekday.
+    block_color_mo = models.CharField(
+        max_length=7,
+        default="#2563eb",
+        validators=[BLOCK_COLOR_VALIDATOR],
+        verbose_name=_("Monday"),
+    )
+    block_color_di = models.CharField(
+        max_length=7,
+        default="#dc2626",
+        validators=[BLOCK_COLOR_VALIDATOR],
+        verbose_name=_("Tuesday"),
+    )
+    block_color_mi = models.CharField(
+        max_length=7,
+        default="#16a34a",
+        validators=[BLOCK_COLOR_VALIDATOR],
+        verbose_name=_("Wednesday"),
+    )
+    block_color_do = models.CharField(
+        max_length=7,
+        default="#ea580c",
+        validators=[BLOCK_COLOR_VALIDATOR],
+        verbose_name=_("Thursday"),
+    )
+    block_color_fr = models.CharField(
+        max_length=7,
+        default="#9333ea",
+        validators=[BLOCK_COLOR_VALIDATOR],
+        verbose_name=_("Friday"),
+    )
+    block_color_sa = models.CharField(
+        max_length=7,
+        default="#ca8a04",
+        validators=[BLOCK_COLOR_VALIDATOR],
+        verbose_name=_("Saturday"),
+    )
+    block_color_so = models.CharField(
+        max_length=7,
+        default="#0891b2",
+        validators=[BLOCK_COLOR_VALIDATOR],
+        verbose_name=_("Sunday"),
+    )
 
     class Meta:
         verbose_name = _("Planning Configuration")
@@ -315,6 +369,11 @@ class PlanungConfig(models.Model):
         """Get the singleton config instance, creating it if needed."""
         obj, created = cls.objects.get_or_create(pk=1)
         return obj
+
+    def block_color(self, plan_date) -> str:
+        """Return the colour of the broadcast blocks of a plan day (#rrggbb)."""
+        field = BLOCK_COLOR_FIELDS[plan_date.weekday()]
+        return getattr(self, field).lower()
 
     def is_playout_import_configured(self) -> bool:
         """Return whether outbound playout import can be used."""
@@ -402,7 +461,7 @@ class BroadcastBlock(models.Model):
     name = models.CharField(
         max_length=100,
         verbose_name=_("Name"),
-        help_text=_("Shown in the playout with the date, e.g. \"Abendblock 20.12.2026\"."),
+        help_text=_("Shown in the playout with weekday and date, e.g. \"Abendblock Do 17.12.2026\"."),
     )
     start = models.TimeField(verbose_name=_("Start"))
     end = models.TimeField(

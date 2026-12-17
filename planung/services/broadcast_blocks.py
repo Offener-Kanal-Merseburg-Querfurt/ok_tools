@@ -10,6 +10,7 @@ before blocks existed.
 
 from __future__ import annotations
 from dataclasses import dataclass
+from datetime import date
 from datetime import time
 from django.utils.text import slugify
 from django.utils.translation import gettext as _
@@ -20,6 +21,8 @@ from typing import Iterable
 DAY_SECONDS = 24 * 3600
 DEFAULT_BLOCK_KEY = "sendeblock"
 DEFAULT_BLOCK_NAME = "Sendeblock"
+# German weekday abbreviations for block names, independent of the locale.
+WEEKDAYS_DE = ("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So")
 
 
 @dataclass(frozen=True)
@@ -179,3 +182,13 @@ def seconds_in_blocks(start: int, end: int, blocks: Iterable[Block]) -> int:
             if overlap > 0:
                 total += overlap
     return total
+
+
+def day_name(name: str, plan_date: date) -> str:
+    """Return a block's name for one day: name, German weekday and date.
+
+    The playout treats blocks with the same name as reruns of each other,
+    so the date makes every day's block distinct; the weekday is for people.
+    A block past midnight carries the day of its plan.
+    """
+    return f"{name} {WEEKDAYS_DE[plan_date.weekday()]} {plan_date.strftime('%d.%m.%Y')}"

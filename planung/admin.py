@@ -1,4 +1,5 @@
 # planung/admin.py
+from .models import BLOCK_COLOR_FIELDS
 from .models import BroadcastBlock
 from .models import CalendarWeeksProxy
 from .models import PlanChangeLog
@@ -9,6 +10,7 @@ from .models import ProgramMailProxy
 from .models import TagesPlan
 from datetime import date
 from datetime import timedelta
+from django import forms
 from django.contrib import admin
 from django.core.cache import cache
 from django.core.exceptions import ValidationError
@@ -277,16 +279,22 @@ class TagesPlanAdmin(ModelAdmin):
             _("Sat"),
             _("Sun"),
         ]
+        config = PlanungConfig.get_config()
+        # Each weekday's header shows the colour its blocks get in the playout.
+        weekday_headers = [
+            {"name": name, "color": getattr(config, field)}
+            for name, field in zip(weekday_names, BLOCK_COLOR_FIELDS)
+        ]
 
         context = {
             "title": _("Calendar Weeks – Broadcast Planning"),
             "weeks": weeks,
-            "weekday_names": weekday_names,
+            "weekday_headers": weekday_headers,
             "current_week": today.isocalendar()[1],
             "broadcast_blocks": [block.as_dict() for block in blocks],
             "calendar_start": start.isoformat(),
             "calendar_weeks": weeks_count,
-            "show_api_docs": PlanungConfig.get_config().is_playout_api_configured(),
+            "show_api_docs": config.is_playout_api_configured(),
         }
         cache.set(cache_key, context, timeout=300)
         # The admin context (sidebar, header) is per user and not cached.
@@ -534,6 +542,17 @@ class PlanungConfigAdmin(SecretFieldsMixin, ModelAdmin):
                 'broadcast start to end of the organization settings.'
             ),
         }),
+        (_('Colours of the broadcast blocks per weekday'), {
+            'fields': (
+                ('block_color_mo', 'block_color_di', 'block_color_mi', 'block_color_do'),
+                ('block_color_fr', 'block_color_sa', 'block_color_so'),
+            ),
+            'description': _(
+                'Every broadcast block of a day is shown in the playout calendar in '
+                'the colour of the day\'s weekday, e.g. Monday blue, Tuesday red. '
+                'A block running past midnight keeps the colour of its plan day.'
+            ),
+        }),
         (_('Programme mail'), {
             'fields': (
                 'program_mail_to',
@@ -570,6 +589,15 @@ class PlanungConfigAdmin(SecretFieldsMixin, ModelAdmin):
             ),
         }),
     )
+
+    def formfield_for_dbfield(self, db_field, request, **kwargs):
+        """Pick the weekday colours of the broadcast blocks with a colour picker."""
+        if db_field.name in BLOCK_COLOR_FIELDS:
+            kwargs["widget"] = forms.TextInput(attrs={
+                "type": "color",
+                "style": "width: 4rem; height: 2.25rem; padding: 2px; cursor: pointer;",
+            })
+        return super().formfield_for_dbfield(db_field, request, **kwargs)
 
     def save_related(self, request, form, formsets, change):
         """Save the blocks and drop the cached calendar, which shows them."""

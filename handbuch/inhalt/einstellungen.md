@@ -362,10 +362,18 @@ Organisation. Der Planungskalender zeigt alle Blöcke; „außerhalb des Blocks�
 freie Zeit, große Lücken und die Wochenstatistik zählen alle Blöcke zusammen,
 und automatisch gesetzte Beiträge überspringen die Pause zwischen zwei Blöcken.
 
+**Farben der Sendeblöcke je Wochentag.** Je Wochentag eine Farbe (Farbwähler),
+voreingestellt Montag blau, Dienstag rot, Mittwoch grün, Donnerstag orange,
+Freitag lila, Samstag gelb, Sonntag türkis. Alle Blöcke eines Tages erscheinen
+im Playout-Kalender in dieser Farbe; ein Block über Mitternacht behält die
+Farbe seines Plantags. Der Planungskalender zeigt die Farbe als Linie unter
+dem Wochentag.
+
 **Playout-Import und Sendeplan.** Im Tagesplan schicken die Knöpfe
 *Metadaten senden* und *Sendeplan senden* die Angaben der geplanten Videos und
 den Tagesplan an das Playout. Jeder Sendeblock geht als eigener Block mit genau
-seinem Beginn und Ende und dem Namen mit Datum („Abendblock 20.12.2026“). Ein
+seinem Beginn und Ende und dem Namen mit Wochentag und Datum
+(„Abendblock Do 17.12.2026“) und in der Farbe seines Wochentags. Ein
 Beitrag gehört zu dem Block, in dem er beginnt, und darf über dessen Ende
 hinauslaufen. Beiträge, die außerhalb aller Blöcke beginnen, gehen wie bisher
 außerhalb der Blöcke mit; ein solcher Beitrag ohne Startzeit wird nicht

@@ -169,7 +169,7 @@ def _block_payload(items):
         "blocks": [
             {
                 "external_id": "oktools-plan-2026-05-29-sendeblock",
-                "name": "Sendeblock 29.05.2026",
+                "name": "Sendeblock Fr 29.05.2026",
                 "start": "06:00:00",
                 "end": "23:00:00",
                 "items": items,
@@ -481,8 +481,9 @@ def test__playout_schedule__without_blocks_the_day_has_one_default_block():
     assert set(payload) == {"date", "status", "blocks"}
     assert payload["blocks"] == [{
         "external_id": "oktools-plan-2026-12-20-sendeblock",
-        "name": "Sendeblock 20.12.2026",
+        "name": "Sendeblock So 20.12.2026",
         "start": "06:00:00",
+        "color": "#0891b2",
         "end": "23:00:00",
         "items": payload["blocks"][0]["items"],
     }]
@@ -504,10 +505,10 @@ def test__playout_schedule__items_go_to_the_block_their_start_lies_in():
 
     day, evening = payload["blocks"]
     assert (day["external_id"], day["name"], day["start"], day["end"]) == (
-        "oktools-plan-2026-12-20-tagesblock", "Tagesblock 20.12.2026", "10:00:00", "14:00:00",
+        "oktools-plan-2026-12-20-tagesblock", "Tagesblock So 20.12.2026", "10:00:00", "14:00:00",
     )
     assert (evening["external_id"], evening["name"], evening["start"], evening["end"]) == (
-        "oktools-plan-2026-12-20-abendblock", "Abendblock 20.12.2026", "18:00:00", "22:00:00",
+        "oktools-plan-2026-12-20-abendblock", "Abendblock So 20.12.2026", "18:00:00", "22:00:00",
     )
     assert [(i["position"], i["start"]) for i in day["items"]] == [(1, "10:00:00"), (2, "10:35:00")]
     assert [(i["position"], i["start"]) for i in evening["items"]] == [(3, "19:00:00")]
@@ -566,8 +567,9 @@ def test__playout_schedule__empty_block_is_sent_with_no_items():
 
     assert payload["blocks"][1] == {
         "external_id": "oktools-plan-2026-12-20-abendblock",
-        "name": "Abendblock 20.12.2026",
+        "name": "Abendblock So 20.12.2026",
         "start": "18:00:00",
+        "color": "#0891b2",
         "end": "22:00:00",
         "items": [],
     }
@@ -822,3 +824,92 @@ def test__playout_schedule__rejected_block_is_reported():
 
     assert [(b["action"], b["block_id"]) for b in blocks] == [("rejected", 812), ("updated", 813)]
     assert blocks[0]["action_label"] == "Block nicht übernommen, bleibt unverändert"
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("plan_date, weekday, color", [
+    (date(2026, 12, 14), "Mo", "#2563eb"),
+    (date(2026, 12, 15), "Di", "#dc2626"),
+    (date(2026, 12, 16), "Mi", "#16a34a"),
+    (date(2026, 12, 17), "Do", "#ea580c"),
+    (date(2026, 12, 18), "Fr", "#9333ea"),
+    (date(2026, 12, 19), "Sa", "#ca8a04"),
+    (date(2026, 12, 20), "So", "#0891b2"),
+])
+def test__playout_schedule__block_name_and_colour_follow_the_weekday(plan_date, weekday, color):
+    """Every block of a day has the German weekday in its name and the weekday's colour."""
+    _make_blocks(("Prime 18-20", "18:00", "20:00"), ("Tagesblock", "10:00", "14:00"))
+    payload = _payload([_row(900001, "18:00", 600)], plan_date=plan_date)
+
+    names = [block["name"] for block in payload["blocks"]]
+    assert names == [
+        f"Tagesblock {weekday} {plan_date:%d.%m.%Y}",
+        f"Prime 18-20 {weekday} {plan_date:%d.%m.%Y}",
+    ]
+    assert [block["color"] for block in payload["blocks"]] == [color, color]
+    assert payload["blocks"][0]["external_id"] == f"oktools-plan-{plan_date.isoformat()}-tagesblock"
+
+
+@pytest.mark.django_db
+def test__playout_schedule__default_block_has_weekday_name_and_colour():
+    """The virtual Sendeblock is named and coloured like a configured block."""
+    with _org_broadcast("06:00", "23:00"):
+        payload = _payload([], plan_date=date(2026, 12, 17))
+
+    assert payload["blocks"][0]["name"] == "Sendeblock Do 17.12.2026"
+    assert payload["blocks"][0]["color"] == "#ea580c"
+    assert payload["blocks"][0]["external_id"] == "oktools-plan-2026-12-17-sendeblock"
+
+
+@pytest.mark.django_db
+def test__playout_schedule__block_past_midnight_keeps_the_plan_day():
+    """A block running past midnight has weekday, date and colour of the plan day."""
+    _make_blocks(("Nachtblock", "22:00", "02:00"))
+    payload = _payload([_row(900001, "22:00", 3600), _row(900002, "00:30", 600)],
+                       plan_date=date(2026, 12, 17))
+
+    block = payload["blocks"][0]
+    assert block["name"] == "Nachtblock Do 17.12.2026"
+    assert block["color"] == "#ea580c"
+    assert [i["start"] for i in block["items"]] == ["22:00:00", "00:30:00"]
+
+
+@pytest.mark.django_db
+def test__playout_schedule__changed_weekday_colour_goes_into_the_payload():
+    """A colour changed in the planning settings is sent; upper case is sent lower case."""
+    config = PlanungConfig.get_config()
+    config.block_color_do = "#ABCDEF"
+    config.save()
+    _make_blocks(("Tagesblock", "10:00", "14:00"))
+
+    payload = _payload([], plan_date=date(2026, 12, 17))
+    assert payload["blocks"][0]["color"] == "#abcdef"
+    assert _payload([], plan_date=date(2026, 12, 18))["blocks"][0]["color"] == "#9333ea"
+
+
+def test__day_name__uses_its_own_weekday_list_not_the_locale():
+    """The weekday comes from a fixed German list, whatever the active language."""
+    from django.utils import translation
+    from planung.services import broadcast_blocks
+
+    with translation.override("en"):
+        assert broadcast_blocks.day_name("Prime 18-20", date(2026, 12, 17)) == "Prime 18-20 Do 17.12.2026"
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("value, valid", [
+    ("#2563eb", True), ("#ABCDEF", True), ("2563eb", False), ("#2563e", False),
+    ("#2563ebb", False), ("#gggggg", False), ("", False),
+])
+def test__planung_config__weekday_colour_is_validated(value, valid):
+    """Weekday colours must be #RRGGBB."""
+    from django.core.exceptions import ValidationError
+
+    config = PlanungConfig.get_config()
+    config.block_color_mo = value
+    if valid:
+        config.full_clean()
+    else:
+        with pytest.raises(ValidationError) as error:
+            config.full_clean()
+        assert "block_color_mo" in error.value.message_dict

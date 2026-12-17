@@ -1589,8 +1589,8 @@ msgstr "Wird einmal aus dem Namen gebildet; kennzeichnet den Block im Playout."
 msgid "Name"
 msgstr "Name"
 
-msgid "Shown in the playout with the date, e.g. \"Abendblock 20.12.2026\"."
-msgstr "Im Playout mit dem Datum angezeigt, z. B. „Abendblock 20.12.2026“."
+msgid "Shown in the playout with weekday and date, e.g. \"Abendblock Do 17.12.2026\"."
+msgstr "Im Playout mit Wochentag und Datum angezeigt, z. B. „Abendblock Do 17.12.2026“."
 
 msgid "An end at or before the start is after midnight."
 msgstr "Ein Ende vor oder gleich dem Beginn liegt nach Mitternacht."
@@ -1652,3 +1652,39 @@ msgstr ""
 
 msgid "block not taken, it stays as it was"
 msgstr "Block nicht übernommen, bleibt unverändert"
+
+msgid "Monday"
+msgstr "Montag"
+
+msgid "Tuesday"
+msgstr "Dienstag"
+
+msgid "Wednesday"
+msgstr "Mittwoch"
+
+msgid "Thursday"
+msgstr "Donnerstag"
+
+msgid "Friday"
+msgstr "Freitag"
+
+msgid "Saturday"
+msgstr "Samstag"
+
+msgid "Sunday"
+msgstr "Sonntag"
+
+msgid "Enter a colour as #RRGGBB, e.g. #2563eb."
+msgstr "Farbe als #RRGGBB eingeben, z. B. #2563eb."
+
+msgid "Colours of the broadcast blocks per weekday"
+msgstr "Farben der Sendeblöcke je Wochentag"
+
+msgid ""
+"Every broadcast block of a day is shown in the playout calendar in the "
+"colour of the day's weekday, e.g. Monday blue, Tuesday red. A block running "
+"past midnight keeps the colour of its plan day."
+msgstr ""
+"Jeder Sendeblock eines Tages wird im Playout-Kalender in der Farbe seines "
+"Wochentags angezeigt, z. B. Montag blau, Dienstag rot. Ein Block über "
+"Mitternacht behält die Farbe seines Plantags."

@@ -360,6 +360,52 @@ def test__planung__config_admin_edits_broadcast_blocks(admin_client):
 
 
 @pytest.mark.django_db
+def test__planung__config_admin_shows_weekday_colour_pickers(admin_client):
+    """The configuration page has a colour picker per weekday, pre-filled."""
+    from planung.models import BLOCK_COLOR_FIELDS
+    from planung.models import PlanungConfig
+
+    PlanungConfig.get_config()
+    html = admin_client.get(reverse("admin:planung_planungconfig_change", args=[1])).content.decode()
+
+    for field in BLOCK_COLOR_FIELDS:
+        assert f'name="{field}"' in html
+    assert html.count('type="color"') >= 7
+    assert 'value="#2563eb"' in html and 'value="#dc2626"' in html
+
+
+@pytest.mark.django_db
+def test__planung__config_admin_form_validates_weekday_colours(rf, admin_user):
+    """The admin form keeps a valid colour and rejects one that is not #RRGGBB."""
+    from django.contrib import admin
+    from django.forms.models import model_to_dict
+    from planung.models import PlanungConfig
+
+    config = PlanungConfig.get_config()
+    request = rf.get("/")
+    request.user = admin_user
+    form_class = admin.site._registry[PlanungConfig].get_form(request, config)
+    data = {key: value for key, value in model_to_dict(config).items() if value is not None}
+
+    form = form_class(data={**data, "block_color_di": "#00ff00"}, instance=config)
+    assert form.is_valid(), form.errors
+    assert form.cleaned_data["block_color_di"] == "#00ff00"
+
+    form = form_class(data={**data, "block_color_di": "red"}, instance=config)
+    assert not form.is_valid()
+    assert "block_color_di" in form.errors
+
+
+@pytest.mark.django_db
+def test__planung__calendar_shows_weekday_colours(admin_client):
+    """The calendar's weekday headers carry the colour of the day's blocks."""
+    html = admin_client.get("/admin/planung/tagesplan/calendar-weeks/").content.decode()
+
+    assert "border-bottom: 4px solid #2563eb" in html
+    assert "border-bottom: 4px solid #0891b2" in html
+
+
+@pytest.mark.django_db
 @override_settings(
     CACHES={"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}},
 )

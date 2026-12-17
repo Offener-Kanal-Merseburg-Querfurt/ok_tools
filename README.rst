@@ -4,7 +4,7 @@ ok_tools
 
 A universal set of tools to support administrative tasks for community media organizations. Originally developed for the Offener Kanal system of Medienanstalt Sachsen-Anhalt, now configurable for any organization.
 
-**Current Version**: 4.97.0
+**Current Version**: 4.98.0
 **Last Updated**: 17 December 2026
 
 Features
@@ -83,6 +83,7 @@ Features
   - Optional periodic playout check for files that exist in playout but are still missing metadata
   - Optional playout schedule import and DRF-token-protected playout API endpoints for external playout integrations; every broadcast block of the day is sent as a block with its configured start and end (`oktools-plan-<date>-<key>`), items outside every block are sent outside the blocks, sending again replaces the blocks, an empty block removes it, and items the playout did not take are listed with their reason in the day plan
   - Broadcast blocks (Sendeblöcke) in the planning configuration: several blocks per day (e.g. day and evening), no overlaps, stable key; without blocks one block from the organization's broadcast start to end
+  - Block names in the playout carry the German weekday and the date ("Prime 18-20 Do 17.12.2026"); every block of a day gets the colour of its weekday, set per weekday in the planning configuration and shown in the planning calendar
   - Optional anchor renderer integration for planned days: waits for playout copy readiness, queues preview rendering asynchronously, exposes task status polling, and names the output file from a configurable pattern
   - Anchor placeholder rules support ``live``, ``title_prefix``, and ``title_contains`` / ``contains`` matching for configurable fallback videos
 

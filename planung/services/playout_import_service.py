@@ -588,13 +588,21 @@ def _local_issue(row: dict[str, Any], reason: str, detail: str) -> dict[str, Any
     }
 
 
-def _block_payload(plan_date: date, block: broadcast_blocks.Block, rows: list[dict[str, Any]]) -> dict[str, Any]:
-    """Return one block of the day exactly as it is set in OK-Tools."""
+def _block_payload(
+    plan_date: date, block: broadcast_blocks.Block, rows: list[dict[str, Any]], color: str,
+) -> dict[str, Any]:
+    """Return one block of the day exactly as it is set in OK-Tools.
+
+    The name carries weekday and date; the colour is the one of the plan
+    day's weekday from the planning settings.
+    """
     payload: dict[str, Any] = {
         "external_id": f"{SCHEDULE_BLOCK_ID_PREFIX}{plan_date.isoformat()}-{block.key}",
-        "name": f"{block.name} {plan_date.strftime('%d.%m.%Y')}",
+        "name": broadcast_blocks.day_name(block.name, plan_date),
         "start": broadcast_blocks.clock(block.start),
     }
+    if color:
+        payload["color"] = color
     if block.length >= broadcast_blocks.DAY_SECONDS:
         # A block of a whole day: its end on the clock would equal its start.
         payload["planned_duration_sec"] = block.length
@@ -610,6 +618,7 @@ def build_playout_schedule(
     draft: bool,
     planned: bool,
     blocks: list[broadcast_blocks.Block] | None = None,
+    color: str | None = None,
 ) -> PlayoutSchedule:
     """Build the outbound playout schedule of a day plan.
 
@@ -623,9 +632,13 @@ def build_playout_schedule(
 
     Plan rows are in broadcast order and the planner wraps at 24:00, so a
     clock time that jumps back by more than half a day is after midnight.
+    Every block gets the colour of the plan day's weekday (also the part
+    after midnight belongs to the plan day).
     """
     if blocks is None:
         blocks = broadcast_blocks.get_blocks()
+    if color is None:
+        color = PlanungConfig.get_config().block_color(plan_date)
     grouped: dict[str, list[dict[str, Any]]] = {block.key: [] for block in blocks}
     outside: list[dict[str, Any]] = []
     issues: list[dict[str, Any]] = []
@@ -659,7 +672,7 @@ def build_playout_schedule(
     payload: dict[str, Any] = {
         "date": plan_date.isoformat(),
         "status": "planned" if planned else "draft",
-        "blocks": [_block_payload(plan_date, block, grouped[block.key]) for block in blocks],
+        "blocks": [_block_payload(plan_date, block, grouped[block.key], color) for block in blocks],
     }
     if outside:
         payload["items"] = outside

@@ -620,8 +620,8 @@
     <thead>
       <tr>
         <th scope="col">{% trans "Week" %}</th>
-        {% for name in weekday_names %}
-          <th scope="col" class="planning-day-header">{{ name }}</th>
+        {% for day in weekday_headers %}
+          <th scope="col" class="planning-day-header" style="border-bottom: 4px solid {{ day.color }};">{{ day.name }}</th>
         {% endfor %}
       </tr>
     </thead>

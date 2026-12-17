@@ -1,3 +1,13 @@
+2026-12-17 (Version 4.98.0)
+==========================
+
+Unterbrechung: Web-Oberfläche ~1 Min
+Datenbank: Migration
+
+* **planung: weekday and colour for the broadcast blocks in the playout**
+  * *Send schedule* names every block with the German weekday before the date, e.g. "Prime 18-20 Do 17.12.2026" (Mo, Di, Mi, Do, Fr, Sa, So, independent of the language setting), also the block "Sendeblock" used without configured blocks. The block id stays the same, so the playout updates the blocks already sent and only their names change.
+  * Every block of a day is coloured in the playout by its weekday: *Planungskonfiguration → Farben der Sendeblöcke je Wochentag* has one colour picker per weekday, preset to Monday blue, Tuesday red, Wednesday green, Thursday orange, Friday purple, Saturday yellow, Sunday turquoise. A block running past midnight keeps weekday, date and colour of its plan day. The planning calendar shows each weekday's colour under its column header. Needs Ondea 0.7.83 or later (older versions ignore the colour).
+
 2026-12-17 (Version 4.97.0)
 ==========================
 
