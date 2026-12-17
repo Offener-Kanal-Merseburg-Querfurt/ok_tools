@@ -1,4 +1,5 @@
 # planung/admin.py
+from .models import BroadcastBlock
 from .models import CalendarWeeksProxy
 from .models import PlanChangeLog
 from .models import PlanTemplate
@@ -10,6 +11,8 @@ from datetime import date
 from datetime import timedelta
 from django.contrib import admin
 from django.core.cache import cache
+from django.core.exceptions import ValidationError
+from django.forms.models import BaseInlineFormSet
 from django.http import HttpResponseRedirect
 from django.template.response import TemplateResponse
 from django.urls import path
@@ -21,7 +24,10 @@ from django.utils.safestring import mark_safe
 from django.utils.translation import gettext_lazy as _
 from licenses.models import License
 from ok_tools.admin_base import ModelAdmin
+from ok_tools.admin_base import TabularInline
 from ok_tools.admin_secrets import SecretFieldsMixin
+from planung.services import broadcast_blocks
+from planung.services.plan_service import _invalidate_planning_cache
 from planung.services.plan_service import enrich_plan_items
 
 
@@ -75,16 +81,11 @@ class TagesPlanAdmin(ModelAdmin):
                 request, "admin/planung/calendar_weeks.html",
                 {**self.admin_site.each_context(request), **cached})
 
-        # Parse broadcast block from organization config
-        from registration import organization_config
-        broadcast_start = organization_config.get_broadcast_start()
-        broadcast_end = organization_config.get_broadcast_end()
-        broadcast_start_parts = broadcast_start.split(":")
-        broadcast_end_parts = broadcast_end.split(":")
-        block_start_seconds = int(broadcast_start_parts[0]) * 3600 + int(broadcast_start_parts[1]) * 60
-        block_end_seconds = int(broadcast_end_parts[0]) * 3600 + int(broadcast_end_parts[1]) * 60
-        max_block_seconds = block_end_seconds - block_start_seconds
-        
+        # The day's broadcast blocks (planning settings, or the organization's
+        # broadcast start/end while none are set).
+        blocks = broadcast_blocks.get_blocks()
+        max_block_seconds = broadcast_blocks.total_seconds(blocks)
+
         today = date.today()
         start = parse_date(start_param) if start_param else None
         if not start:
@@ -129,16 +130,11 @@ class TagesPlanAdmin(ModelAdmin):
                 item_start_sec = start_h * 3600 + start_m * 60 + start_s
                 item_end_sec = item_start_sec + duration
 
-                # Check if item is completely outside block
-                if item_end_sec <= block_start_seconds or item_start_sec >= block_end_seconds:
+                in_blocks = broadcast_blocks.seconds_in_blocks(item_start_sec, item_end_sec, blocks)
+                if not in_blocks:
                     outside_block_count += 1
                     continue
-
-                # Clamp to block boundaries
-                clamped_start = max(item_start_sec, block_start_seconds)
-                clamped_end = min(item_end_sec, block_end_seconds)
-                if clamped_end > clamped_start:
-                    total += clamped_end - clamped_start
+                total += in_blocks
 
             search_tokens = []
             for item in items:
@@ -287,8 +283,7 @@ class TagesPlanAdmin(ModelAdmin):
             "weeks": weeks,
             "weekday_names": weekday_names,
             "current_week": today.isocalendar()[1],
-            "broadcast_start": broadcast_start,
-            "broadcast_end": broadcast_end,
+            "broadcast_blocks": [block.as_dict() for block in blocks],
             "calendar_start": start.isoformat(),
             "calendar_weeks": weeks_count,
             "show_api_docs": PlanungConfig.get_config().is_playout_api_configured(),
@@ -473,11 +468,41 @@ class PlanTemplateAdmin(ModelAdmin):
     fields = ("name", "description", "json_plan", "is_active", "created_at", "updated_at")
 
 
+class BroadcastBlockFormSet(BaseInlineFormSet):
+    """Refuses broadcast blocks that overlap on the 24-hour clock."""
+
+    def clean(self):
+        """Check the blocks that stay after this save against each other."""
+        super().clean()
+        blocks = []
+        for form in self.forms:
+            data = getattr(form, "cleaned_data", None) or {}
+            if not data or data.get("DELETE") or not data.get("start") or not data.get("end"):
+                continue
+            blocks.append(broadcast_blocks.make_block("", data.get("name") or "?", data["start"], data["end"]))
+        errors = broadcast_blocks.overlap_errors(blocks)
+        if errors:
+            raise ValidationError(errors)
+
+
+class BroadcastBlockInline(TabularInline):
+    """The day's broadcast blocks, edited on the planning configuration."""
+
+    model = BroadcastBlock
+    formset = BroadcastBlockFormSet
+    fields = ("name", "start", "end", "key")
+    readonly_fields = ("key",)
+    extra = 0
+    verbose_name = _("Broadcast block")
+    verbose_name_plural = _("Broadcast blocks")
+
+
 @admin.register(PlanungConfig)
 class PlanungConfigAdmin(SecretFieldsMixin, ModelAdmin):
     """Admin interface for planning module configuration."""
 
     secret_fields = ('playout_import_api_key', 'anchor_render_api_key')
+    inlines = (BroadcastBlockInline,)
 
     fieldsets = (
         (_('Playout Import'), {
@@ -501,9 +526,12 @@ class PlanungConfigAdmin(SecretFieldsMixin, ModelAdmin):
                 'playout_schedule_url',
             ),
             'description': _(
-                'When configured, the Plan! action also sends the day\'s broadcast '
-                'schedule (day, start times, item kinds, filenames) to the external '
-                'playout schedule endpoint.'
+                'When configured, "Send schedule" sends the day\'s broadcast '
+                'schedule to the external playout schedule endpoint: one block per '
+                'broadcast block below, with exactly its start and end; items that '
+                'start outside every block are sent outside the blocks. Without '
+                'broadcast blocks the day has one block "Sendeblock" from the '
+                'broadcast start to end of the organization settings.'
             ),
         }),
         (_('Programme mail'), {
@@ -542,6 +570,11 @@ class PlanungConfigAdmin(SecretFieldsMixin, ModelAdmin):
             ),
         }),
     )
+
+    def save_related(self, request, form, formsets, change):
+        """Save the blocks and drop the cached calendar, which shows them."""
+        super().save_related(request, form, formsets, change)
+        _invalidate_planning_cache()
 
     def has_add_permission(self, request):
         """Only one config instance allowed."""

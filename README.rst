@@ -81,7 +81,8 @@ Features
   - JSON-based plan storage with comments
   - Optional playout metadata import: sends planned media metadata by filename to an external playout endpoint configured in the Planning Configuration admin UI when a plan is marked planned
   - Optional periodic playout check for files that exist in playout but are still missing metadata
-  - Optional playout schedule import and DRF-token-protected playout API endpoints for external playout integrations; the day plan is sent as one block (`oktools-plan-<date>`, from the first to the last planned item), sending again replaces it, an empty day removes it, and items the playout did not take are listed with their reason in the day plan
+  - Optional playout schedule import and DRF-token-protected playout API endpoints for external playout integrations; every broadcast block of the day is sent as a block with its configured start and end (`oktools-plan-<date>-<key>`), items outside every block are sent outside the blocks, sending again replaces the blocks, an empty block removes it, and items the playout did not take are listed with their reason in the day plan
+  - Broadcast blocks (Sendeblöcke) in the planning configuration: several blocks per day (e.g. day and evening), no overlaps, stable key; without blocks one block from the organization's broadcast start to end
   - Optional anchor renderer integration for planned days: waits for playout copy readiness, queues preview rendering asynchronously, exposes task status polling, and names the output file from a configurable pattern
   - Anchor placeholder rules support ``live``, ``title_prefix``, and ``title_contains`` / ``contains`` matching for configurable fallback videos
 

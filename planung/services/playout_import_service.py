@@ -11,6 +11,7 @@ from licenses.models import License
 from licenses.models import YouthProtectionCategory
 from planung.models import PlanungConfig
 from planung.serializers import _sender_name
+from planung.services import broadcast_blocks
 from requests import RequestException
 from typing import Any
 import logging
@@ -65,14 +66,11 @@ class PlayoutScheduleResult:
     blocks: list[dict[str, Any]] = field(default_factory=list)
 
 
-DAY_SECONDS = 24 * 3600
-
-# The whole day plan is one block in the playout. Its id has to stay the same
-# for a day, so sending the day again replaces the block instead of adding a
-# second one; the name has to differ between days, because the playout treats
-# blocks with the same name as reruns of each other.
+# One block per broadcast block of the day (planning settings). The id has to
+# stay the same for a day and block, so sending the day again replaces the
+# block instead of adding a second one; the name carries the date, because
+# the playout treats blocks with the same name as reruns of each other.
 SCHEDULE_BLOCK_ID_PREFIX = "oktools-plan-"
-SCHEDULE_BLOCK_NAME_PREFIX = "OK-Tools"
 
 ISSUE_REASON_LABELS = {
     "overlap": _("overlaps another programme in the playout"),
@@ -83,6 +81,7 @@ ISSUE_REASON_LABELS = {
     "missing_filename": _("video without file name"),
     "unmatched": _("not found in the playout"),
     "rejected": _("rejected by the playout"),
+    "live_source_not_found": _("live source not found in the playout"),
 }
 
 BLOCK_ACTION_LABELS = {
@@ -565,83 +564,107 @@ def build_playout_schedule_items(plan_items: list[dict[str, Any]]) -> list[dict[
     return schedule_items
 
 
-def _clock_seconds(value: Any) -> int | None:
-    """Return seconds after midnight for HH:MM[:SS], None when not a time."""
-    text = _start_time(value)
-    parts = text.split(":")
-    if len(parts) != 3:
-        return None
-    try:
-        hours, minutes, seconds = (int(part) for part in parts)
-    except ValueError:
-        return None
-    return hours * 3600 + minutes * 60 + seconds
+@dataclass(frozen=True)
+class PlayoutSchedule:
+    """The payload for the playout and the rows that could not go into it."""
+
+    payload: dict[str, Any]
+    # Same shape as the playout's issues (position, reason, title, ...).
+    issues: list[dict[str, Any]] = field(default_factory=list)
 
 
-def _seconds_to_clock(seconds: int) -> str:
-    """Format seconds as HH:MM:SS on the clock, wrapping at midnight."""
-    seconds = int(seconds) % DAY_SECONDS
-    return f"{seconds // 3600:02d}:{seconds % 3600 // 60:02d}:{seconds % 60:02d}"
+def _local_issue(row: dict[str, Any], reason: str, detail: str) -> dict[str, Any]:
+    """Describe a row OK-Tools did not send, like an issue from the playout."""
+    return {
+        "position": row.get("position"),
+        "reason": reason,
+        "reason_label": _label(ISSUE_REASON_LABELS, reason),
+        "detail": detail,
+        "filename": str(row.get("filename") or ""),
+        "title": str(row.get("title") or ""),
+        "media_id": str(row.get("media_id") or ""),
+        "start": "",
+    }
 
 
-class ScheduleWithoutTimesError(ValueError):
-    """The day plan has rows, but none of them has a start time."""
+def _block_payload(plan_date: date, block: broadcast_blocks.Block, rows: list[dict[str, Any]]) -> dict[str, Any]:
+    """Return one block of the day exactly as it is set in OK-Tools."""
+    payload: dict[str, Any] = {
+        "external_id": f"{SCHEDULE_BLOCK_ID_PREFIX}{plan_date.isoformat()}-{block.key}",
+        "name": f"{block.name} {plan_date.strftime('%d.%m.%Y')}",
+        "start": broadcast_blocks.clock(block.start),
+    }
+    if block.length >= broadcast_blocks.DAY_SECONDS:
+        # A block of a whole day: its end on the clock would equal its start.
+        payload["planned_duration_sec"] = block.length
+    else:
+        payload["end"] = broadcast_blocks.clock(block.end)
+    payload["items"] = rows
+    return payload
 
 
-def _first_start(schedule_items: list[dict[str, Any]]) -> int | None:
-    """Return the start of the earliest row in seconds after midnight.
+def build_playout_schedule(
+    plan_date: date,
+    plan_items: list[dict[str, Any]],
+    draft: bool,
+    planned: bool,
+    blocks: list[broadcast_blocks.Block] | None = None,
+) -> PlayoutSchedule:
+    """Build the outbound playout schedule of a day plan.
 
-    The playout reads a row that starts before the block as one after
-    midnight, so the block must start with the earliest row, and it ends
-    with the last row when no end is sent. Rows are in broadcast order; a
-    clock jump back of more than half a day is after midnight (the planner
-    wraps at 24:00) and cannot be the earliest row.
+    Every broadcast block of the day is one block with exactly its window from
+    the planning settings, also when no programme is in it: an empty block
+    removes the one sent earlier. A programme belongs to the block its start
+    lies in and may run past the block's end. Programmes that start outside
+    every block go into the flat ``items`` list, as before blocks existed;
+    one of them without a start cannot be sent and becomes an issue. A row
+    without start inside a block follows the previous row there.
+
+    Plan rows are in broadcast order and the planner wraps at 24:00, so a
+    clock time that jumps back by more than half a day is after midnight.
     """
+    if blocks is None:
+        blocks = broadcast_blocks.get_blocks()
+    grouped: dict[str, list[dict[str, Any]]] = {block.key: [] for block in blocks}
+    outside: list[dict[str, Any]] = []
+    issues: list[dict[str, Any]] = []
+
     day_offset = 0
     previous: int | None = None
-    earliest: int | None = None
-    for item in schedule_items:
-        clock = _clock_seconds(item.get("start"))
+    current: broadcast_blocks.Block | None = None
+    for item in build_playout_schedule_items(plan_items):
+        row = dict(item)
+        clock = broadcast_blocks.seconds_of(_start_time(row.get("start"))) if row.get("start") else None
         if clock is None:
+            row.pop("start", None)
+            if current is not None:
+                grouped[current.key].append(row)
+            else:
+                issues.append(_local_issue(
+                    row, "missing_start", gettext("outside every broadcast block, not sent"),
+                ))
             continue
         start = clock + day_offset
-        if previous is not None and previous - start > DAY_SECONDS // 2:
-            day_offset += DAY_SECONDS
-            start += DAY_SECONDS
+        if previous is not None and previous - start > broadcast_blocks.DAY_SECONDS // 2:
+            day_offset += broadcast_blocks.DAY_SECONDS
+            start += broadcast_blocks.DAY_SECONDS
         previous = start
-        earliest = start if earliest is None else min(earliest, start)
-    return earliest
+        current = broadcast_blocks.block_of(start, blocks)
+        if current is not None:
+            grouped[current.key].append(row)
+        else:
+            outside.append(row)
 
-
-def build_schedule_block(plan_date: date, schedule_items: list[dict[str, Any]]) -> dict[str, Any]:
-    """Wrap the day's schedule rows into the one block sent to the playout.
-
-    The block starts with the earliest row and, without ``end``, ends with
-    the last one; the playout lays out reruns by that length, so a wider
-    window would carry empty hours into every rerun. An empty list removes
-    the block; its start is then not used.
-    """
-    items = []
-    for item in schedule_items:
-        row = dict(item)
-        if not row.get("start"):
-            # Inside a block a row without start follows the previous one.
-            row.pop("start", None)
-        items.append(row)
-
-    start = _first_start(items)
-    if start is None:
-        if items:
-            raise ScheduleWithoutTimesError(
-                gettext("No item of the day plan has a start time; the schedule was not sent.")
-            )
-        start = 0
-    return {
-        "external_id": f"{SCHEDULE_BLOCK_ID_PREFIX}{plan_date.isoformat()}",
-        "name": f"{SCHEDULE_BLOCK_NAME_PREFIX} {plan_date.strftime('%d.%m.%Y')}",
-        "start": _seconds_to_clock(start),
-        "items": items,
+    payload: dict[str, Any] = {
+        "date": plan_date.isoformat(),
+        "status": "planned" if planned else "draft",
+        "blocks": [_block_payload(plan_date, block, grouped[block.key]) for block in blocks],
     }
+    if outside:
+        payload["items"] = outside
+    if not planned and draft:
+        payload["status"] = "draft"
+    return PlayoutSchedule(payload=payload, issues=issues)
 
 
 def build_playout_schedule_payload(
@@ -650,24 +673,8 @@ def build_playout_schedule_payload(
     draft: bool,
     planned: bool,
 ) -> dict[str, Any]:
-    """Build the outbound playout schedule payload from a day plan.
-
-    The whole day goes as one block from the first to the last programme.
-    Every programme keeps its own start, so pauses between programmes come
-    from the times. An empty plan sends the block with no items, which
-    removes a block sent earlier for that day. Raises
-    ``ScheduleWithoutTimesError`` when rows exist but none has a start.
-    """
-    schedule_items = build_playout_schedule_items(plan_items)
-    payload: dict[str, Any] = {
-        "date": plan_date.isoformat(),
-        "status": "planned" if planned else "draft",
-        "blocks": [build_schedule_block(plan_date, schedule_items)],
-    }
-    if not planned and draft:
-        payload["status"] = "draft"
-
-    return payload
+    """Build the outbound playout schedule payload of a day plan (see above)."""
+    return build_playout_schedule(plan_date, plan_items, draft, planned).payload
 
 
 def _payload_rows(payload: dict[str, Any]) -> list[dict[str, Any]]:
@@ -750,15 +757,8 @@ def send_playout_schedule(
             error="",
         )
 
-    try:
-        payload = build_playout_schedule_payload(plan_date, plan_items, draft, planned)
-    except ScheduleWithoutTimesError as exc:
-        return PlayoutScheduleResult(
-            configured=True,
-            sent=0,
-            created=None,
-            error=str(exc),
-        )
+    schedule = build_playout_schedule(plan_date, plan_items, draft, planned)
+    payload = schedule.payload
     sent = len(_payload_rows(payload))
 
     try:
@@ -780,14 +780,17 @@ def send_playout_schedule(
             sent=sent,
             created=None,
             error=str(exc),
+            issues=schedule.issues,
         )
     if not isinstance(data, dict):
         data = {}
 
-    issues = _parse_issues(data, _payload_rows(payload))
+    parsed = _parse_issues(data, _payload_rows(payload))
     rejected = data.get("rejected")
     if not isinstance(rejected, int) or isinstance(rejected, bool):
-        rejected = len(issues)
+        rejected = len(parsed)
+    issues = schedule.issues + parsed
+    rejected += len(schedule.issues)
 
     return PlayoutScheduleResult(
         configured=True,

@@ -185,13 +185,9 @@ def compute_week_stats(start_date, weeks):
 
     Used by the calendar week cards (week_stats) and the admin start page.
     """
-    from registration import organization_config
+    from planung.services import broadcast_blocks
 
-    broadcast_start = organization_config.get_broadcast_start()
-    broadcast_end = organization_config.get_broadcast_end()
-    start_h, start_m = [int(x) for x in broadcast_start.split(":")]
-    end_h, end_m = [int(x) for x in broadcast_end.split(":")]
-    max_block_seconds = (end_h * 3600 + end_m * 60) - (start_h * 3600 + start_m * 60)
+    max_block_seconds = broadcast_blocks.total_seconds(broadcast_blocks.get_blocks())
 
     end_date = start_date + timedelta(days=(weeks * 7) - 1)
     plans = TagesPlan.objects.filter(datum__range=(start_date, end_date))

@@ -696,7 +696,7 @@
       <div class="modal-body">
         <div class="planning-block-info" id="timeStatus">
           <div class="planning-block-info__main">
-            <strong>{% trans "Broadcast block" %}:</strong> {{ broadcast_start }} – {{ broadcast_end }} (<span id="blockDurationDisplay"></span>) •
+            <strong>{% if broadcast_blocks|length > 1 %}{% trans "Broadcast blocks" %}{% else %}{% trans "Broadcast block" %}{% endif %}:</strong> {% for block in broadcast_blocks %}{% if broadcast_blocks|length > 1 %}{{ block.name }} {% endif %}{{ block.start }} – {{ block.end }}{% if not forloop.last %}, {% endif %}{% endfor %} (<span id="blockDurationDisplay"></span>) •
             <span id="remainingTime" aria-live="polite">{% trans "Full available" %}</span>
           </div>
           <div class="planning-block-info__hint">
@@ -859,10 +859,11 @@
 
   <script src="{% url 'javascript-catalog' %}"></script>
 
+  {{ broadcast_blocks|json_script:"planningBroadcastBlocks" }}
   <script>
     const CURRENT_WEEK = parseInt('{{ current_week }}', 10);
-    const BROADCAST_START = "{{ broadcast_start }}";
-    const BROADCAST_END = "{{ broadcast_end }}";
+    // Broadcast blocks of the day: [{key, name, start, end, start_seconds, end_seconds}]
+    const BROADCAST_BLOCKS = JSON.parse(document.getElementById('planningBroadcastBlocks').textContent);
     const INITIAL_CALENDAR_START = '{{ calendar_start|default:"" }}';
     const CALENDAR_WEEKS = parseInt('{{ calendar_weeks|default:"18" }}', 10);
     const PLANNING_CSRF_TOKEN = '{{ csrf_token }}';

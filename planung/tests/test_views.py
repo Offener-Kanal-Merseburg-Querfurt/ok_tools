@@ -303,7 +303,9 @@ def test__planung__playout_payloads_carry_owner_sender(license_obj):
     schedule = build_playout_schedule_payload(date(2026, 2, 10), plan_items, draft=False, planned=True)
     metadata = build_playout_import_items(plan_items)
 
-    assert schedule["blocks"][0]["items"][0]["sender"] == "OK Dessau"
+    from planung.services.playout_import_service import _payload_rows
+
+    assert _payload_rows(schedule)[0]["sender"] == "OK Dessau"
     assert metadata[0]["sender"] == "OK Dessau"
 
 
@@ -316,3 +318,42 @@ def test__planung__calendar_weeks_view__starts_on_monday(client, staff_user):
 
     assert response.status_code == 200
     assert response.context["calendar_start"] == "2026-09-28"
+
+
+@pytest.mark.django_db
+def test__planung__calendar_weeks_view__shows_broadcast_blocks(client, staff_user):
+    """The calendar shows every broadcast block and counts their time together."""
+    from django.core.cache import cache
+    from planung.models import BroadcastBlock
+    from planung.models import PlanungConfig
+    from planung.views import compute_week_stats
+
+    config = PlanungConfig.get_config()
+    BroadcastBlock.objects.create(config=config, name="Tagesblock", start="10:00", end="14:00")
+    BroadcastBlock.objects.create(config=config, name="Abendblock", start="18:00", end="22:00")
+    cache.clear()
+    client.force_login(staff_user)
+
+    response = client.get("/admin/planung/tagesplan/calendar-weeks/?start=2026-12-14&weeks=1")
+
+    assert response.status_code == 200
+    blocks = response.context["broadcast_blocks"]
+    assert [(b["name"], b["start"], b["end"]) for b in blocks] == [
+        ("Tagesblock", "10:00", "14:00"), ("Abendblock", "18:00", "22:00"),
+    ]
+    assert 'id="planningBroadcastBlocks"' in response.content.decode()
+    from datetime import date
+
+    assert compute_week_stats(date(2026, 12, 14), 1)[0]["max_seconds"] == 8 * 3600 * 7
+
+
+@pytest.mark.django_db
+def test__planung__config_admin_edits_broadcast_blocks(admin_client):
+    """The planning configuration page carries the broadcast blocks inline."""
+    from planung.models import PlanungConfig
+
+    PlanungConfig.get_config()
+    response = admin_client.get(reverse("admin:planung_planungconfig_change", args=[1]))
+
+    assert response.status_code == 200
+    assert "broadcast_blocks-TOTAL_FORMS" in response.content.decode()

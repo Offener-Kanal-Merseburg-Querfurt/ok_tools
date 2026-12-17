@@ -162,19 +162,25 @@ class FakeScheduleResponse:
 
 
 def _block_payload(items):
-    """Return a schedule payload with the day's block, as the builder makes it."""
-    return {
+    """Return a schedule with the day's block, as the builder makes it."""
+    return playout_import_service.PlayoutSchedule(payload={
         "date": "2026-05-29",
         "status": "planned",
         "blocks": [
             {
-                "external_id": "oktools-plan-2026-05-29",
-                "name": "OK-Tools 29.05.2026",
-                "start": "08:00:00",
+                "external_id": "oktools-plan-2026-05-29-sendeblock",
+                "name": "Sendeblock 29.05.2026",
+                "start": "06:00:00",
+                "end": "23:00:00",
                 "items": items,
             }
         ],
-    }
+    })
+
+
+def _rows(payload):
+    """Return every row of a payload, in blocks and outside them."""
+    return playout_import_service._payload_rows(payload)
 
 
 @pytest.mark.django_db
@@ -187,7 +193,7 @@ def test__playout_schedule__sends_payload_when_configured():
         playout_schedule_url="http://192.168.88.50/api/schedule/import/oktools",
     )
     plan_items = [{"number": 100, "start": "08:00", "duration": 1800, "title": "Morning Show"}]
-    payload = _block_payload([
+    schedule = _block_payload([
         {
             "position": 1,
             "start": "08:00:00",
@@ -198,8 +204,8 @@ def test__playout_schedule__sends_payload_when_configured():
         }
     ])
     with patch(
-        "planung.services.playout_import_service.build_playout_schedule_payload",
-        return_value=payload,
+        "planung.services.playout_import_service.build_playout_schedule",
+        return_value=schedule,
     ), patch(
         "planung.services.playout_import_service.requests.post",
         return_value=FakeScheduleResponse({
@@ -210,7 +216,7 @@ def test__playout_schedule__sends_payload_when_configured():
             "issues": [],
             "blocks": [
                 {
-                    "external_id": "oktools-plan-2026-05-29",
+                    "external_id": "oktools-plan-2026-05-29-sendeblock",
                     "block_id": 812,
                     "action": "created",
                     "start_datetime": "2026-05-29T08:00:00+02:00",
@@ -228,7 +234,7 @@ def test__playout_schedule__sends_payload_when_configured():
 
     mocked_post.assert_called_once_with(
         "http://192.168.88.50/api/schedule/import/oktools",
-        json=payload,
+        json=schedule.payload,
         headers={"Content-Type": "application/json", "X-API-Key": "secret-key"},
         timeout=7,
     )
@@ -263,8 +269,7 @@ def test__playout_schedule__builds_live_item_with_metadata(license):
 
     assert payload["date"] == "2026-09-15"
     assert "block_id" not in payload
-    assert "items" not in payload
-    item = payload["blocks"][0]["items"][0]
+    item = _rows(payload)[0]
     assert item["position"] == 1
     assert item["start"] == "05:00:00"
     assert item["duration_sec"] == 3600
@@ -304,7 +309,7 @@ def test__playout_schedule__builds_license_without_video_as_placeholder(license)
         planned=True,
     )
 
-    item = payload["blocks"][0]["items"][0]
+    item = _rows(payload)[0]
     assert item["position"] == 1
     assert item["start"] == "19:00:00"
     assert item["duration_sec"] == 1200
@@ -330,7 +335,7 @@ def test__playout_schedule__unknown_number_keeps_media_id():
         planned=True,
     )
 
-    item = payload["blocks"][0]["items"][0]
+    item = _rows(payload)[0]
     assert item["kind"] == "placeholder"
     assert item["media_id"] == "987654"
 
@@ -357,8 +362,10 @@ def test__playout_schedule__returns_placeholders_created():
     )
 
     with patch(
-        "planung.services.playout_import_service.build_playout_schedule_payload",
-        return_value={"date": "2026-09-15", "blocks": [{"items": [{"position": 1}]}]},
+        "planung.services.playout_import_service.build_playout_schedule",
+        return_value=playout_import_service.PlayoutSchedule(
+            payload={"date": "2026-09-15", "blocks": [{"items": [{"position": 1}]}]},
+        ),
     ), patch(
         "planung.services.playout_import_service.requests.post",
         return_value=FakeScheduleResponse({"created": 0, "placeholders_created": 1}),
@@ -404,7 +411,7 @@ def test__playout_schedule__handles_request_error():
         playout_schedule_url="http://192.168.88.50/api/schedule/import/oktools",
     )
     with patch(
-        "planung.services.playout_import_service.build_playout_schedule_payload",
+        "planung.services.playout_import_service.build_playout_schedule",
         return_value=_block_payload([{"position": 1}]),
     ), patch(
         "planung.services.playout_import_service.requests.post",
@@ -433,50 +440,88 @@ def test__youth_protection_mapping():
     assert playout_import_service.YOUTH_PROTECTION_MAP[YouthProtectionCategory.FROM_18] == "18"
 
 
-def _build_block(plan_items, plan_date=date(2026, 12, 20)):
-    """Return the one block the payload builder makes for a day."""
+def _org_broadcast(start="06:00", end="23:00"):
+    """Patch the organization's broadcast start and end (the default block)."""
+    return patch.multiple(
+        "registration.organization_config",
+        get_broadcast_start=lambda: start,
+        get_broadcast_end=lambda: end,
+    )
+
+
+def _make_blocks(*specs):
+    """Create broadcast blocks from (name, start, end) tuples."""
+    from planung.models import BroadcastBlock
+
+    config = PlanungConfig.get_config()
+    return [
+        BroadcastBlock.objects.create(config=config, name=name, start=start, end=end)
+        for name, start, end in specs
+    ]
+
+
+def _payload(plan_items, plan_date=date(2026, 12, 20)):
+    """Return the payload the builder makes for a day."""
     return playout_import_service.build_playout_schedule_payload(
         plan_date, plan_items, draft=False, planned=True,
-    )["blocks"][0]
+    )
+
+
+def _row(number, start, duration, title="X"):
+    """Return a plan row."""
+    return {"number": number, "start": start, "duration": duration, "title": title}
 
 
 @pytest.mark.django_db
-def test__playout_schedule__day_is_one_block_with_fixed_id_and_name():
-    """The day plan goes as one block with a per-day id and name, from the first item on."""
-    plan_items = [
-        {"number": 900001, "start": "18:00:00", "duration": 1800, "title": "Morgen"},
-        {"number": 900002, "start": "18:30:00", "duration": 900, "title": "Kultur"},
-        {"number": 900003, "start": "18:50:00", "duration": 1200, "title": "Sport"},
-    ]
-    payload = playout_import_service.build_playout_schedule_payload(
-        plan_date=date(2026, 12, 20), plan_items=plan_items, draft=False, planned=True,
-    )
+def test__playout_schedule__without_blocks_the_day_has_one_default_block():
+    """No blocks configured: one block from the organization's broadcast start to end."""
+    with _org_broadcast("06:00", "23:00"):
+        payload = _payload([_row(900001, "18:00", 1800)])
 
     assert set(payload) == {"date", "status", "blocks"}
-    assert payload["date"] == "2026-12-20"
-    assert payload["status"] == "planned"
-    assert len(payload["blocks"]) == 1
-    block = payload["blocks"][0]
-    assert set(block) == {"external_id", "name", "start", "items"}
-    assert block["external_id"] == "oktools-plan-2026-12-20"
-    assert block["name"] == "OK-Tools 20.12.2026"
-    # Starts with the first item, no end: the playout ends the block with the last item.
-    assert block["start"] == "18:00:00"
-    assert [item["start"] for item in block["items"]] == ["18:00:00", "18:30:00", "18:50:00"]
-    assert [item["position"] for item in block["items"]] == [1, 2, 3]
-    assert [item["media_id"] for item in block["items"]] == ["900001", "900002", "900003"]
-    for item in block["items"]:
-        assert "fixed" not in item
-        assert "gap_before_sec" not in item
+    assert payload["blocks"] == [{
+        "external_id": "oktools-plan-2026-12-20-sendeblock",
+        "name": "Sendeblock 20.12.2026",
+        "start": "06:00:00",
+        "end": "23:00:00",
+        "items": payload["blocks"][0]["items"],
+    }]
+    item = payload["blocks"][0]["items"][0]
+    assert item["start"] == "18:00:00"
+    assert "fixed" not in item
+    assert "gap_before_sec" not in item
+
+
+@pytest.mark.django_db
+def test__playout_schedule__items_go_to_the_block_their_start_lies_in():
+    """Two blocks: each item goes to its block, windows exactly as configured."""
+    _make_blocks(("Abendblock", "18:00", "22:00"), ("Tagesblock", "10:00", "14:00"))
+    payload = _payload([
+        _row(900001, "10:00", 1800, "Stadtrat"),
+        _row(900002, "10:35", 900, "Kultur"),
+        _row(900003, "19:00", 3600, "Sport"),
+    ])
+
+    day, evening = payload["blocks"]
+    assert (day["external_id"], day["name"], day["start"], day["end"]) == (
+        "oktools-plan-2026-12-20-tagesblock", "Tagesblock 20.12.2026", "10:00:00", "14:00:00",
+    )
+    assert (evening["external_id"], evening["name"], evening["start"], evening["end"]) == (
+        "oktools-plan-2026-12-20-abendblock", "Abendblock 20.12.2026", "18:00:00", "22:00:00",
+    )
+    assert [(i["position"], i["start"]) for i in day["items"]] == [(1, "10:00:00"), (2, "10:35:00")]
+    assert [(i["position"], i["start"]) for i in evening["items"]] == [(3, "19:00:00")]
+    assert "items" not in payload
 
 
 @pytest.mark.django_db
 def test__playout_schedule__block_id_and_name_differ_per_day():
     """Another day gets another block id and name, the same day the same."""
-    rows = [{"number": 900001, "start": "08:00", "duration": 60, "title": "A"}]
-    first = _build_block(rows, date(2026, 12, 20))
-    again = _build_block(rows, date(2026, 12, 20))
-    other = _build_block(rows, date(2026, 12, 21))
+    _make_blocks(("Tagesblock", "10:00", "14:00"))
+    rows = [_row(900001, "10:00", 60)]
+    first = _payload(rows, date(2026, 12, 20))["blocks"][0]
+    again = _payload(rows, date(2026, 12, 20))["blocks"][0]
+    other = _payload(rows, date(2026, 12, 21))["blocks"][0]
 
     assert first["external_id"] == again["external_id"]
     assert first["external_id"] != other["external_id"]
@@ -484,43 +529,124 @@ def test__playout_schedule__block_id_and_name_differ_per_day():
 
 
 @pytest.mark.django_db
-def test__playout_schedule__block_starts_with_earliest_item_even_out_of_order():
-    """Unsorted rows: the block starts with the earliest one, never after it."""
-    plan_items = [
-        {"number": 900001, "start": "05:45:00", "duration": 600, "title": "B"},
-        {"number": 900002, "start": "05:30:00", "duration": 600, "title": "A"},
-        {"number": 900003, "start": "22:45:00", "duration": 1800, "title": "C"},
-    ]
-    assert _build_block(plan_items)["start"] == "05:30:00"
+def test__playout_schedule__items_outside_every_block_go_flat():
+    """An item that starts in no block is sent outside the blocks, with its start."""
+    _make_blocks(("Tagesblock", "10:00", "14:00"), ("Abendblock", "18:00", "22:00"))
+    payload = _payload([
+        _row(900001, "09:00", 600, "Frueh"),
+        _row(900002, "10:00", 600, "Im Block"),
+        _row(900003, "15:00", 600, "Pause"),
+    ])
+
+    assert [(i["position"], i["start"]) for i in payload["items"]] == [(1, "09:00:00"), (3, "15:00:00")]
+    day, evening = payload["blocks"]
+    # The windows stay as configured; nothing is widened for the outside items.
+    assert (day["start"], day["end"]) == ("10:00:00", "14:00:00")
+    assert [i["position"] for i in day["items"]] == [2]
+    assert evening["items"] == []
 
 
 @pytest.mark.django_db
-def test__playout_schedule__row_after_midnight_does_not_move_block_start():
-    """A row at 00:15 after a 23:30 row is the next day, not the block start."""
-    plan_items = [
-        {"number": 900001, "start": "23:30:00", "duration": 2700, "title": "Nacht"},
-        {"number": 900002, "start": "00:15:00", "duration": 1800, "title": "Danach"},
-    ]
-    block = _build_block(plan_items)
+def test__playout_schedule__item_running_past_block_end_stays_in_block():
+    """An item that starts inside a block but ends after it stays in the block."""
+    _make_blocks(("Tagesblock", "10:00", "14:00"))
+    payload = _payload([_row(900001, "13:30", 3600)])
 
-    assert block["start"] == "23:30:00"
-    assert [item["start"] for item in block["items"]] == ["23:30:00", "00:15:00"]
+    block = payload["blocks"][0]
+    assert block["end"] == "14:00:00"
+    assert [i["start"] for i in block["items"]] == ["13:30:00"]
+    assert "items" not in payload
+
+
+@pytest.mark.django_db
+def test__playout_schedule__empty_block_is_sent_with_no_items():
+    """A block without items that day is sent empty, which removes it in the playout."""
+    _make_blocks(("Tagesblock", "10:00", "14:00"), ("Abendblock", "18:00", "22:00"))
+    payload = _payload([_row(900001, "10:00", 600)])
+
+    assert payload["blocks"][1] == {
+        "external_id": "oktools-plan-2026-12-20-abendblock",
+        "name": "Abendblock 20.12.2026",
+        "start": "18:00:00",
+        "end": "22:00:00",
+        "items": [],
+    }
+
+
+@pytest.mark.django_db
+def test__playout_schedule__empty_plan_sends_every_block_empty():
+    """An empty day sends all its blocks without items."""
+    _make_blocks(("Tagesblock", "10:00", "14:00"), ("Abendblock", "18:00", "22:00"))
+    payload = _payload([])
+
+    assert [block["items"] for block in payload["blocks"]] == [[], []]
+    assert "items" not in payload
+
+
+@pytest.mark.django_db
+def test__playout_schedule__block_past_midnight():
+    """A block 22:00-02:00 takes the items after midnight at the end of the plan."""
+    _make_blocks(("Nachtblock", "22:00", "02:00"))
+    payload = _payload([
+        _row(900001, "23:00", 3600),
+        _row(900002, "00:30", 1800),
+        _row(900003, "02:30", 600),
+    ])
+
+    block = payload["blocks"][0]
+    assert (block["start"], block["end"]) == ("22:00:00", "02:00:00")
+    assert [i["start"] for i in block["items"]] == ["23:00:00", "00:30:00"]
+    assert [i["start"] for i in payload["items"]] == ["02:30:00"]
+
+
+@pytest.mark.django_db
+def test__playout_schedule__whole_day_block_sends_its_length():
+    """A block whose end equals its start is a whole day: sent with its length."""
+    _make_blocks(("Ganzer Tag", "06:00", "06:00"))
+    block = _payload([])["blocks"][0]
+
+    assert block["start"] == "06:00:00"
+    assert block["planned_duration_sec"] == 86400
     assert "end" not in block
 
 
 @pytest.mark.django_db
-def test__playout_schedule__empty_plan_sends_empty_block():
-    """An empty day sends its block with no items, which removes it in the playout."""
-    payload = playout_import_service.build_playout_schedule_payload(
-        date(2026, 12, 20), [], False, True,
-    )
+def test__playout_schedule__row_without_start_follows_previous_in_block():
+    """A row without time after a row in a block follows it there, without start."""
+    _make_blocks(("Tagesblock", "10:00", "14:00"))
+    payload = _payload([_row(900001, "10:00", 600), _row(900002, "", 600)])
 
-    assert payload["blocks"] == [{
-        "external_id": "oktools-plan-2026-12-20",
-        "name": "OK-Tools 20.12.2026",
-        "start": "00:00:00",
-        "items": [],
-    }]
+    items = payload["blocks"][0]["items"]
+    assert [i["position"] for i in items] == [1, 2]
+    assert "start" not in items[1]
+
+
+@pytest.mark.django_db
+def test__playout_schedule__row_without_start_outside_blocks_is_not_sent():
+    """A row without time and without block cannot be sent; the result lists it."""
+    PlanungConfig.objects.create(
+        playout_import_url="http://192.168.88.50/api/media/import",
+        playout_import_api_key="secret-key",
+        playout_schedule_url="http://192.168.88.50/api/schedule/import/oktools",
+    )
+    _make_blocks(("Tagesblock", "10:00", "14:00"))
+    plan_items = [_row(900001, "08:00", 600, "Frueh"), _row(900002, "", 600, "Ohne Zeit")]
+    with patch(
+        "planung.services.playout_import_service.requests.post",
+        return_value=FakeScheduleResponse({"created": 1, "rejected": 0, "issues": [], "blocks": []}),
+    ) as mocked_post:
+        result = playout_import_service.send_playout_schedule(
+            plan_date=date(2026, 12, 20), plan_items=plan_items, draft=False, planned=True,
+        )
+
+    sent = mocked_post.call_args.kwargs["json"]
+    assert [i["position"] for i in sent["items"]] == [1]
+    assert sent["blocks"][0]["items"] == []
+    assert result.sent == 1
+    assert result.rejected == 1
+    assert [(i["position"], i["reason"], i["title"]) for i in result.issues] == [
+        (2, "missing_start", "Ohne Zeit"),
+    ]
 
 
 @pytest.mark.django_db
@@ -531,11 +657,12 @@ def test__playout_schedule__empty_plan_is_posted():
         playout_import_api_key="secret-key",
         playout_schedule_url="http://192.168.88.50/api/schedule/import/oktools",
     )
-    with patch(
+    with _org_broadcast(), patch(
         "planung.services.playout_import_service.requests.post",
         return_value=FakeScheduleResponse({
             "created": 0, "placeholders_created": 0, "rejected": 0, "items": [], "issues": [],
-            "blocks": [{"external_id": "oktools-plan-2026-12-20", "block_id": None, "action": "not_found"}],
+            "blocks": [{"external_id": "oktools-plan-2026-12-20-sendeblock", "block_id": None,
+                        "action": "not_found"}],
         }),
     ) as mocked_post:
         result = playout_import_service.send_playout_schedule(
@@ -543,44 +670,68 @@ def test__playout_schedule__empty_plan_is_posted():
         )
 
     mocked_post.assert_called_once()
-    sent_json = mocked_post.call_args.kwargs["json"]
-    assert sent_json["blocks"][0]["items"] == []
+    assert mocked_post.call_args.kwargs["json"]["blocks"][0]["items"] == []
     assert result.sent == 0
     assert result.error == ""
     assert result.blocks[0]["action"] == "not_found"
 
 
 @pytest.mark.django_db
-def test__playout_schedule__row_without_start_follows_previous():
-    """A row without time is sent without start, so it follows the previous row."""
-    plan_items = [
-        {"number": 900001, "start": "08:00", "duration": 600, "title": "A"},
-        {"number": 900002, "start": "", "duration": 600, "title": "B"},
-    ]
-    block = _build_block(plan_items)
+def test__broadcast_block__key_is_stable_and_unique():
+    """The key is set once from the name and survives a rename; names may repeat."""
+    from planung.models import BroadcastBlock
 
-    assert block["start"] == "08:00:00"
-    assert "start" not in block["items"][1]
+    first, second = _make_blocks(("Abend Block", "18:00", "20:00"), ("Abend Block", "20:00", "22:00"))
+    assert (first.key, second.key) == ("abend-block", "abend-block-2")
+
+    first.name = "Spätprogramm"
+    first.save()
+    assert BroadcastBlock.objects.get(pk=first.pk).key == "abend-block"
+
+
+def test__broadcast_blocks__overlap_validation():
+    """Blocks may touch but not overlap, also across midnight."""
+    from planung.services.broadcast_blocks import make_block
+    from planung.services.broadcast_blocks import overlapping_names
+
+    def pairs(*specs):
+        return overlapping_names([make_block("", name, start, end) for name, start, end in specs])
+
+    assert pairs(("A", "10:00", "14:00"), ("B", "14:00", "18:00")) == []
+    assert pairs(("A", "10:00", "14:00"), ("B", "13:00", "15:00")) == [("A", "B")]
+    assert pairs(("A", "22:00", "02:00"), ("B", "01:00", "03:00")) == [("A", "B")]
+    assert pairs(("A", "22:00", "02:00"), ("B", "02:00", "06:00")) == []
+    assert pairs(("A", "06:00", "06:00"), ("B", "10:00", "11:00")) == [("A", "B")]
 
 
 @pytest.mark.django_db
-def test__playout_schedule__rows_without_any_start_are_not_sent():
-    """Rows exist but none has a time: nothing is sent, the result says why."""
-    PlanungConfig.objects.create(
-        playout_import_url="http://192.168.88.50/api/media/import",
-        playout_import_api_key="secret-key",
-        playout_schedule_url="http://192.168.88.50/api/schedule/import/oktools",
-    )
-    plan_items = [{"number": 900001, "start": "", "duration": 600, "title": "A"}]
-    with patch("planung.services.playout_import_service.requests.post") as mocked_post:
-        result = playout_import_service.send_playout_schedule(
-            plan_date=date(2026, 12, 20), plan_items=plan_items, draft=False, planned=True,
-        )
+def test__broadcast_blocks__admin_formset_refuses_overlap():
+    """The planning settings refuse to save overlapping blocks."""
+    from django.forms.models import inlineformset_factory
+    from planung.admin import BroadcastBlockFormSet
+    from planung.models import BroadcastBlock
 
-    mocked_post.assert_not_called()
-    assert result.configured is True
-    assert result.sent == 0
-    assert "start time" in result.error
+    FormSet = inlineformset_factory(
+        PlanungConfig, BroadcastBlock, formset=BroadcastBlockFormSet,
+        fields=("name", "start", "end"), extra=0, can_delete=True,
+    )
+    data = {
+        "broadcast_blocks-TOTAL_FORMS": "2",
+        "broadcast_blocks-INITIAL_FORMS": "0",
+        "broadcast_blocks-0-name": "Tag",
+        "broadcast_blocks-0-start": "10:00",
+        "broadcast_blocks-0-end": "14:00",
+        "broadcast_blocks-1-name": "Mittag",
+        "broadcast_blocks-1-start": "13:00",
+        "broadcast_blocks-1-end": "15:00",
+    }
+    formset = FormSet(data, instance=PlanungConfig.get_config(), prefix="broadcast_blocks")
+    assert not formset.is_valid()
+    assert "overlap" in " ".join(formset.non_form_errors())
+
+    data["broadcast_blocks-1-start"] = "14:00"
+    formset = FormSet(data, instance=PlanungConfig.get_config(), prefix="broadcast_blocks")
+    assert formset.is_valid(), formset.errors
 
 
 @pytest.mark.django_db
@@ -591,6 +742,7 @@ def test__playout_schedule__parses_issues_from_response():
         playout_import_api_key="secret-key",
         playout_schedule_url="http://192.168.88.50/api/schedule/import/oktools",
     )
+    _make_blocks(("Tagesblock", "06:00", "23:00"))
     plan_items = [
         {"number": 900001, "start": "08:00", "duration": 600, "title": "Stadtrat"},
         {"number": 900002, "start": "09:00", "duration": 600, "title": "Spaetfilm"},
@@ -604,7 +756,7 @@ def test__playout_schedule__parses_issues_from_response():
             {"position": 1, "filename": None, "reason": "overlap", "detail": "Kulturtipp 07:55"},
             {"position": 2, "filename": "x.mp4", "reason": "age_rating_violation", "detail": None},
         ],
-        "blocks": [{"external_id": "oktools-plan-2026-12-20", "block_id": 5, "action": "updated"}],
+        "blocks": [{"external_id": "oktools-plan-2026-12-20-tagesblock", "block_id": 5, "action": "updated"}],
     }
     with patch(
         "planung.services.playout_import_service.requests.post",

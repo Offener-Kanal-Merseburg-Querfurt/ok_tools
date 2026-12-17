@@ -2,12 +2,14 @@
 ==========================
 
 Unterbrechung: Web-Oberfläche ~1 Min
-Datenbank: keine Änderung
+Datenbank: Migration
 
-* **planung: the day plan goes to the playout as one block**
-  * *Send schedule* sends the day as one block (Sendeplatz) instead of a flat list: id `oktools-plan-YYYY-MM-DD`, name `OK-Tools DD.MM.YYYY`, from the first to the last item of the day (items after midnight count for the next day). Every item keeps its own start time, so pauses come from the times and the playout fills them. A plan whose items all lack a start time is not sent; the day plan says so. Needs Ondea 0.7.83 or later.
-  * Sending a day again replaces its block in the playout instead of adding a second one; a day plan without items now sends the empty block, which removes the day's block there (before, nothing was sent).
-  * Below the item list the day plan shows what the playout did (block created, updated or deleted, items created, placeholders) and every item it did not take, with position, start, number, title and the reason in German (overlap, youth protection, ...). Before, these rows were never shown because the answer was read with the wrong field names.
+* **planung: broadcast blocks, sent to the playout as blocks**
+  * *Planungskonfiguration → Sendeblöcke*: a day can have several broadcast blocks, e.g. a day block 10:00–14:00 and an evening block 18:00–22:00 (name, start, end; an end at or before the start is after midnight, end = start is a whole day). Blocks may touch but not overlap; the page refuses overlapping blocks. Each block gets a fixed key from its name when it is created; renaming keeps the key. Without blocks the day has one block "Sendeblock" from the broadcast start to end of the organization settings, as before.
+  * The planning calendar shows all blocks of the day; "outside block", free time, large gaps, the fill of the day and the week statistics count all blocks together, and automatic placing skips the pause between two blocks.
+  * *Send schedule* sends one block per broadcast block with exactly its start and end: id `oktools-plan-YYYY-MM-DD-<key>`, name `<block name> DD.MM.YYYY`. An item belongs to the block its start lies in and may run past the block's end; items that start outside every block are sent outside the blocks, as before. An item without start time follows the previous item in its block; outside every block it is not sent and is listed as a problem. Every item keeps its own start time, so pauses come from the times and the playout fills them. Needs Ondea 0.7.83 or later.
+  * Sending a day again replaces its blocks in the playout instead of adding a second copy; a block without items that day is sent empty, which removes it there (before, an empty day was not sent at all).
+  * Below the item list the day plan shows what the playout did (blocks created, updated or deleted, items created, placeholders) and every item it did not take, with position, start, number, title and the reason in German (overlap, youth protection, ...). Before, these rows were never shown because the answer was read with the wrong field names.
   * `GET /api/v1/schedule` (pull API) is unchanged.
 * Fixed: the buttons *Send metadata* and *Send schedule* and the toast "Playout schedule sent. Placeholders" were shown in English or with the wrong German text.
 

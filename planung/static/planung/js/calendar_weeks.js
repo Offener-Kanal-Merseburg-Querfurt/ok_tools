@@ -115,12 +115,84 @@
       });
     }
     
-    // Parse broadcast block from settings
-    const [startH, startM] = BROADCAST_START.split(':').map(Number);
-    const [endH, endM] = BROADCAST_END.split(':').map(Number);
-    const blockStart = startH * 3600 + startM * 60; // seconds
-    const blockEnd = endH * 3600 + endM * 60; // seconds
-    const maxBlockSeconds = blockEnd - blockStart;
+    // Broadcast blocks of the day (planning settings), sorted by start. An end
+    // past midnight is above 86400. A programme belongs to the block its
+    // start lies in; one that starts in no block is "outside".
+    const broadcastBlocks = (BROADCAST_BLOCKS || []).map(function (b) {
+      return { key: b.key, name: b.name, start: b.start_seconds, end: b.end_seconds };
+    }).sort(function (a, b) { return a.start - b.start; });
+    // First block start and last block end: where automatic placing begins
+    // and the span the blocks cover.
+    const blockStart = broadcastBlocks.length ? broadcastBlocks[0].start : 0;
+    const blockEnd = broadcastBlocks.length ? broadcastBlocks[broadcastBlocks.length - 1].end : 86400;
+    const maxBlockSeconds = broadcastBlocks.reduce(function (sum, b) { return sum + (b.end - b.start); }, 0);
+
+    // Index of the block a start (seconds on the clock) lies in, or -1. Clock
+    // times have no day, so 00:30 also counts for a block 22:00-02:00.
+    function blockIndexOf(sec) {
+      for (let i = 0; i < broadcastBlocks.length; i++) {
+        const b = broadcastBlocks[i];
+        if ((b.start <= sec && sec < b.end) || (b.start <= sec + 86400 && sec + 86400 < b.end)) {
+          return i;
+        }
+      }
+      return -1;
+    }
+
+    function isOutsideBlocks(sec) {
+      return blockIndexOf(sec) < 0;
+    }
+
+    // Seconds of [start, end) that lie inside the blocks.
+    function secondsInBlocks(start, end) {
+      let total = 0;
+      broadcastBlocks.forEach(function (b) {
+        [0, 86400].forEach(function (shift) {
+          const overlap = Math.min(end + shift, b.end) - Math.max(start + shift, b.start);
+          if (overlap > 0) total += overlap;
+        });
+      });
+      return total;
+    }
+
+    // Whether an item starts in a block and runs past that block's end.
+    function extendsBeyondItsBlock(start, end) {
+      const idx = blockIndexOf(start);
+      if (idx < 0) return false;
+      const b = broadcastBlocks[idx];
+      const shift = (b.start <= start && start < b.end) ? 0 : 86400;
+      return end + shift > b.end;
+    }
+
+    // Whether there is a gap of 5 minutes or more before an item inside a block.
+    function hasLargeGapInBlocks(sortedItems) {
+      for (let bi = 0; bi < broadcastBlocks.length; bi++) {
+        const b = broadcastBlocks[bi];
+        let pos = b.start;
+        for (let i = 0; i < sortedItems.length; i++) {
+          let s = sortedItems[i].start;
+          let e = sortedItems[i].end;
+          if (b.end > 86400 && s + 86400 < b.end && s < b.start) {
+            s += 86400;
+            e += 86400;
+          }
+          if (e <= b.start || s >= b.end) continue;
+          if (Math.max(s, b.start) - pos >= 300) return true;
+          pos = Math.max(pos, Math.min(e, b.end));
+        }
+      }
+      return false;
+    }
+
+    // The first moment at or after pos inside a block: automatic placing
+    // jumps the pause between two blocks.
+    function nextInBlock(pos) {
+      if (!isOutsideBlocks(pos)) return pos;
+      for (let i = 0; i < broadcastBlocks.length; i++) {
+        if (broadcastBlocks[i].start > pos) return broadcastBlocks[i].start;
+      }
+      return pos;
+    }
 
     // Normalize duration: if value is less than 3600 (1 hour), it might be in minutes (old data)
     // Convert to seconds if needed
@@ -340,8 +412,8 @@
           title = gettext('Video starts in second half of minute (30-59 seconds)');
         }
         
-        // Check if outside block
-        if (startSec < blockStart || startSec >= blockEnd) {
+        // Check if outside every broadcast block
+        if (isOutsideBlocks(startSec)) {
           if (bgColor) {
             bgColor = 'var(--plan-time-outside)'; // Light red for outside block
           } else {
@@ -559,7 +631,7 @@
                     $input.data('internal-time', startTimeWithSeconds);
                     // Check if time is outside block - if so, mark as manual
                     const startSec = timeToSeconds(startTimeWithSeconds);
-                    if (startSec < blockStart || startSec >= blockEnd) {
+                    if (isOutsideBlocks(startSec)) {
                       $input.data('manual-time', true);
                     } else {
                       $input.data('manual-time', false);
@@ -668,8 +740,8 @@
       for (var i = 0; i < videoItems.length; i++) {
         var item = videoItems[i];
         
-        // Check if video is completely outside broadcast block
-        if (item.end <= blockStart || item.start >= blockEnd) {
+        // Check if video is completely outside every broadcast block
+        if (secondsInBlocks(item.start, item.end) === 0) {
           // Video is completely outside the block
           outsideBlockCount++;
           
@@ -718,45 +790,22 @@
           item.$row.before(gapRow);
         }
 
-        // Clamp video to block boundaries (video may partially overlap)
-        var videoStart = Math.max(item.start, blockStart);
-        var videoEnd = Math.min(item.end, blockEnd);
-        var videoInBlockDuration = videoEnd - videoStart;
-
-        // Add video time (only the part within block)
-        totalUsedTime += videoInBlockDuration;
-        currentPos = videoEnd;
+        // Add video time (only the part within the blocks)
+        totalUsedTime += secondsInBlocks(item.start, item.end);
         previousEnd = item.end;
       }
 
       // Check if any video extends beyond the block
       var hasVideoExtendingBeyondBlock = false;
       for (var i = 0; i < videoItems.length; i++) {
-        if (videoItems[i].end > blockEnd && videoItems[i].start < blockEnd) {
+        if (extendsBeyondItsBlock(videoItems[i].start, videoItems[i].end)) {
           hasVideoExtendingBeyondBlock = true;
           break;
         }
       }
 
       // Check if there are any large gaps (≥5 minutes)
-      var hasLargeGaps = false;
-      var currentPos = blockStart;
-      for (var i = 0; i < videoItems.length; i++) {
-        var item = videoItems[i];
-        if (item.end <= blockStart || item.start >= blockEnd) {
-          continue;
-        }
-        
-        var videoStart = Math.max(item.start, blockStart);
-        var gapDuration = videoStart - currentPos;
-        
-        if (gapDuration >= 300) { // gap >= 5 minutes
-          hasLargeGaps = true;
-          break;
-        }
-        
-        currentPos = Math.max(currentPos, Math.min(item.end, blockEnd));
-      }
+      var hasLargeGaps = hasLargeGapInBlocks(videoItems);
 
       // Calculate remaining time
       var remaining = maxBlockSeconds - totalUsedTime;
@@ -805,7 +854,7 @@
         var duration = (parts[0] || 0) * 60 + (parts[1] || 0);
         var endSec = startSec + duration;
 
-        if (startSec < blockStart || startSec >= blockEnd) {
+        if (isOutsideBlocks(startSec)) {
           outsideBlock += 1;
         }
         ranges.push({ start: startSec, end: endSec });
@@ -883,40 +932,49 @@
         return a.start - b.start;
       });
 
-      // Try to find a gap that fits the video
-      var currentPos = blockStart;
-      
-      for (var i = 0; i < videoItems.length; i++) {
-        var item = videoItems[i];
-        
-        // Skip videos outside the block
-        if (item.start >= blockEnd) break;
-        if (item.end <= blockStart) continue;
-        
-        var videoStart = Math.max(item.start, blockStart);
-        var gapDuration = videoStart - currentPos;
-        
-        // If there's a gap that fits our video (with some margin for rounding)
-        if (gapDuration >= videoDuration) {
-          // Try rounded position
-          var roundedPos = roundToFiveMinutes(currentPos);
-          
-          // Check if rounded position is still free and fits in the gap
-          if (roundedPos >= currentPos && 
-              roundedPos + videoDuration <= videoStart && 
-              isPositionFree(roundedPos, videoDuration, videoItems)) {
-            return roundedPos;
+      // Try to find a gap that fits the video, block by block (also the
+      // free time at the end of a block)
+      for (var bi = 0; bi < broadcastBlocks.length; bi++) {
+        var block = broadcastBlocks[bi];
+        var currentPos = block.start;
+        var inBlock = videoItems.filter(function (it) {
+          return it.end > block.start && it.start < block.end;
+        });
+        inBlock.push({ start: block.end, end: block.end });
+
+        for (var i = 0; i < inBlock.length; i++) {
+          var item = inBlock[i];
+          var videoStart = Math.max(item.start, block.start);
+          var gapDuration = videoStart - currentPos;
+
+          // If there's a gap that fits our video (with some margin for rounding)
+          if (gapDuration >= videoDuration) {
+            // Try rounded position
+            var roundedPos = roundToFiveMinutes(currentPos);
+
+            // Check if rounded position is still free and fits in the gap
+            if (roundedPos >= currentPos &&
+                roundedPos + videoDuration <= videoStart &&
+                isPositionFree(roundedPos, videoDuration, videoItems)) {
+              return roundedPos;
+            }
+
+            // If rounded position doesn't work, use exact position if it fits
+            if (currentPos + videoDuration <= videoStart) {
+              return currentPos;
+            }
           }
-          
-          // If rounded position doesn't work, use exact position if it fits
-          if (currentPos + videoDuration <= videoStart) {
-            return currentPos;
-          }
+
+          currentPos = Math.max(currentPos, item.end);
         }
-        
-        currentPos = Math.max(currentPos, item.end);
       }
-      
+
+      // Nothing fits in a block: after the last video (or at the first block)
+      var currentPos = blockStart;
+      for (var i = 0; i < videoItems.length; i++) {
+        currentPos = Math.max(currentPos, videoItems[i].end);
+      }
+
       // No suitable gap found, append to end
       // Round to 5 minutes, but make sure it doesn't overlap
       var roundedPos = roundToFiveMinutes(currentPos);
@@ -1372,7 +1430,7 @@
           const manualVideo = manualVideos[i];
           const manualEndSec = manualVideo.startSec + manualVideo.duration;
           // If manual video is within block and affects positioning
-          if (manualVideo.startSec >= blockStart && manualVideo.startSec < blockEnd) {
+          if (!isOutsideBlocks(manualVideo.startSec)) {
             if (manualEndSec > currentPos && manualEndSec <= blockEnd) {
               effectiveStartPos = Math.max(effectiveStartPos, manualEndSec);
             }
@@ -1380,7 +1438,7 @@
         }
         
         // Find aligned position that keeps seconds continuity
-        const roundedPos = alignToFiveMinutesKeepingSeconds(effectiveStartPos);
+        const roundedPos = alignToFiveMinutesKeepingSeconds(nextInBlock(effectiveStartPos));
         
         // Check if rounded position would cause conflict with previous videos (both auto and manual)
         let finalPos = roundedPos;
@@ -1769,7 +1827,7 @@
           const [mins, secs] = durationText.split(':').map(Number);
           const duration = mins * 60 + secs;
           // Update currentPos to be after this manual item if it's within block
-          if (startSec >= blockStart && startSec < blockEnd) {
+          if (!isOutsideBlocks(startSec)) {
             currentPos = Math.max(currentPos, startSec + duration);
           }
           return; // Skip this row
@@ -1779,8 +1837,8 @@
         const [mins, secs] = durationText.split(':').map(Number);
         const duration = mins * 60 + secs; // Already in seconds from MM:SS format
         
-        // Calculate rounded position
-        const roundedPos = roundToFiveMinutes(currentPos);
+        // Calculate rounded position (the pause between blocks is skipped)
+        const roundedPos = roundToFiveMinutes(nextInBlock(currentPos));
         const newStartTimeWithSeconds = secondsToTimeString(roundedPos);
         const newStartTimeDisplay = timeToDisplay(newStartTimeWithSeconds);
         

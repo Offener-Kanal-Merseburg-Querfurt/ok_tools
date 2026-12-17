@@ -108,13 +108,17 @@ msgstr "Playout-Sendeplan"
 
 #: admin.py:501
 msgid ""
-"When configured, the Plan! action also sends the day's broadcast schedule "
-"(day, start times, item kinds, filenames) to the external playout schedule "
-"endpoint."
+"When configured, \"Send schedule\" sends the day's broadcast schedule to "
+"the external playout schedule endpoint: one block per broadcast block below, "
+"with exactly its start and end; items that start outside every block are "
+"sent outside the blocks. Without broadcast blocks the day has one block "
+"\"Sendeblock\" from the broadcast start to end of the organization settings."
 msgstr ""
-"Wenn konfiguriert, sendet die Plan!-Aktion auch den Tages-Sendeplan (Tag, "
-"Startzeiten, Beitragstypen, Dateinamen) an den externen Playout-Sendeplan-"
-"Endpunkt."
+"Wenn konfiguriert, schickt „Sendeplan senden“ den Tagesplan an den "
+"Playout-Sendeplan-Endpunkt: je Sendeblock unten ein Block mit genau seinem "
+"Beginn und Ende; Beiträge, die außerhalb aller Blöcke beginnen, gehen "
+"außerhalb der Blöcke mit. Ohne Sendeblöcke hat der Tag einen Block "
+"„Sendeblock“ von Sendebeginn bis Sendeschluss aus den Organisationseinstellungen."
 
 #: admin.py:506 models.py:492 models.py:493 program_mail_views.py:132
 #: templates/admin/planung/calendar_weeks.html:536
@@ -1573,5 +1577,32 @@ msgstr "Block gelöscht"
 msgid "no block to delete"
 msgstr "kein Block zum Löschen"
 
-msgid "No item of the day plan has a start time; the schedule was not sent."
-msgstr "Kein Beitrag im Tagesplan hat eine Startzeit; der Sendeplan wurde nicht gesendet."
+msgid "Planning configuration"
+msgstr "Planungskonfiguration"
+
+msgid "Key"
+msgstr "Schlüssel"
+
+msgid "Set once from the name; identifies the block in the playout."
+msgstr "Wird einmal aus dem Namen gebildet; kennzeichnet den Block im Playout."
+
+msgid "Name"
+msgstr "Name"
+
+msgid "Shown in the playout with the date, e.g. \"Abendblock 20.12.2026\"."
+msgstr "Im Playout mit dem Datum angezeigt, z. B. „Abendblock 20.12.2026“."
+
+msgid "An end at or before the start is after midnight."
+msgstr "Ein Ende vor oder gleich dem Beginn liegt nach Mitternacht."
+
+msgid "Broadcast blocks"
+msgstr "Sendeblöcke"
+
+msgid "Broadcast blocks %(first)s and %(second)s overlap."
+msgstr "Die Sendeblöcke %(first)s und %(second)s überschneiden sich."
+
+msgid "live source not found in the playout"
+msgstr "Live-Quelle im Playout nicht gefunden"
+
+msgid "outside every broadcast block, not sent"
+msgstr "außerhalb aller Sendeblöcke, nicht gesendet"

@@ -351,15 +351,30 @@ fertig ist.
 
 Kachel *Planungskonfiguration*.
 
+**Sendeblöcke.** Unten auf der Seite stehen die Sendeblöcke eines Tages, zum
+Beispiel ein Tagesblock 10:00–14:00 und ein Abendblock 18:00–22:00 (Name,
+Beginn, Ende). Ein Ende vor oder gleich dem Beginn liegt nach Mitternacht.
+Blöcke dürfen aneinanderstoßen, sich aber nicht überschneiden; die Seite lässt
+das nicht speichern. Der Schlüssel entsteht beim Anlegen aus dem Namen und
+bleibt beim Umbenennen gleich. Ohne Sendeblöcke hat der Tag einen Block
+„Sendeblock“ von Sendebeginn bis Sendeschluss aus den Einstellungen der
+Organisation. Der Planungskalender zeigt alle Blöcke; „außerhalb des Blocks“,
+freie Zeit, große Lücken und die Wochenstatistik zählen alle Blöcke zusammen,
+und automatisch gesetzte Beiträge überspringen die Pause zwischen zwei Blöcken.
+
 **Playout-Import und Sendeplan.** Im Tagesplan schicken die Knöpfe
 *Metadaten senden* und *Sendeplan senden* die Angaben der geplanten Videos und
-den Tagesplan an das Playout. Der Tagesplan geht als ein Block
-„OK-Tools TT.MM.JJJJ“ vom ersten bis zum letzten Beitrag des Tages. Jeder
-Beitrag behält seine Startzeit, Lücken füllt das Playout. Hat kein Beitrag eine
-Startzeit, wird nichts gesendet. Erneutes Senden
-ersetzt den Block des Tages, ein Tagesplan ohne Beiträge löscht ihn im Playout.
-Unter der Liste steht danach, was das Playout übernommen hat und welche Beiträge
-es nicht übernehmen konnte, mit Grund (z. B. Überschneidung, Jugendschutz).
+den Tagesplan an das Playout. Jeder Sendeblock geht als eigener Block mit genau
+seinem Beginn und Ende und dem Namen mit Datum („Abendblock 20.12.2026“). Ein
+Beitrag gehört zu dem Block, in dem er beginnt, und darf über dessen Ende
+hinauslaufen. Beiträge, die außerhalb aller Blöcke beginnen, gehen wie bisher
+außerhalb der Blöcke mit; ein solcher Beitrag ohne Startzeit wird nicht
+gesendet und als Problem angezeigt. Jeder Beitrag behält seine Startzeit,
+Lücken füllt das Playout. Erneutes Senden ersetzt die Blöcke des Tages; ein
+Block ohne Beiträge an diesem Tag wird leer gesendet und damit im Playout
+gelöscht. Unter der Liste steht danach, was das Playout übernommen hat und
+welche Beiträge es nicht übernehmen konnte, mit Grund (z. B. Überschneidung,
+Jugendschutz).
 
 | Feld | Wirkung |
 |---|---|

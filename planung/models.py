@@ -378,6 +378,58 @@ class PlanungConfig(models.Model):
         return bool(self.webhook_hmac_secret)
 
 
+class BroadcastBlock(models.Model):
+    """One broadcast block (Sendeblock) of every day, e.g. day or evening block.
+
+    Without any block the day has one block from the organization's
+    broadcast start to end. The key is set once from the name and never
+    changes: it is part of the block id sent to the playout.
+    """
+
+    config = models.ForeignKey(
+        PlanungConfig,
+        on_delete=models.CASCADE,
+        related_name="broadcast_blocks",
+        verbose_name=_("Planning configuration"),
+    )
+    key = models.SlugField(
+        max_length=40,
+        unique=True,
+        editable=False,
+        verbose_name=_("Key"),
+        help_text=_("Set once from the name; identifies the block in the playout."),
+    )
+    name = models.CharField(
+        max_length=100,
+        verbose_name=_("Name"),
+        help_text=_("Shown in the playout with the date, e.g. \"Abendblock 20.12.2026\"."),
+    )
+    start = models.TimeField(verbose_name=_("Start"))
+    end = models.TimeField(
+        verbose_name=_("End"),
+        help_text=_("An end at or before the start is after midnight."),
+    )
+
+    class Meta:
+        verbose_name = _("Broadcast block")
+        verbose_name_plural = _("Broadcast blocks")
+        ordering = ("start",)
+
+    def __str__(self):
+        """Return name and times."""
+        return f"{self.name} {self.start:%H:%M}–{self.end:%H:%M}"
+
+    def save(self, *args, **kwargs):
+        """Give a new block its key."""
+        if not self.key:
+            from planung.services.broadcast_blocks import unique_key
+
+            self.key = unique_key(
+                self.name, BroadcastBlock.objects.exclude(pk=self.pk).values_list("key", flat=True),
+            )
+        super().save(*args, **kwargs)
+
+
 class AirReport(models.Model):
     """Incoming air report from an external playout system."""
 
