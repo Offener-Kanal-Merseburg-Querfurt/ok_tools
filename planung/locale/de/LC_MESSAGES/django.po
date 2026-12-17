@@ -1184,7 +1184,7 @@ msgstr ""
 
 #: templates/admin/planung/calendar_weeks.html:709
 msgid "Items"
-msgstr ""
+msgstr "Elemente"
 
 #: templates/admin/planung/calendar_weeks.html:711
 msgid "Large gaps"
@@ -1713,3 +1713,81 @@ msgstr " – die Datei ist länger als im Plan (%(actual)s statt %(planned)s)."
 
 msgid "The day was not sent because items overlap with the durations of their files."
 msgstr "Der Tag wurde nicht gesendet, weil sich Beiträge mit der Länge ihrer Dateien überschneiden."
+
+msgid "Enter a start and an end date."
+msgstr "Bitte Beginn und Ende angeben."
+
+msgid "The end is before the start."
+msgstr "Das Ende liegt vor dem Beginn."
+
+#, python-format
+msgid "At most %(days)s days at once."
+msgstr "Höchstens %(days)s Tage auf einmal."
+
+msgid "no plan, skipped"
+msgstr "kein Plan, übersprungen"
+
+msgid "empty plan, skipped"
+msgstr "leerer Plan, übersprungen"
+
+msgid "ready"
+msgstr "bereit"
+
+msgid "outside the blocks"
+msgstr "außerhalb der Blöcke"
+
+#, python-format
+msgid "%(title)s: duration changed %(saved)s → %(actual)s (new file %(file)s)"
+msgstr "%(title)s: Dauer geändert %(saved)s → %(actual)s (neue Datei %(file)s)"
+
+msgid "overlap, the schedule is not sent"
+msgstr "Überschneidung, der Sendeplan wird nicht gesendet"
+
+msgid "failed"
+msgstr "fehlgeschlagen"
+
+msgid "sent"
+msgstr "gesendet"
+
+msgid "Invalid request"
+msgstr "Ungültige Anfrage"
+
+msgid "Choose what to send."
+msgstr "Bitte auswählen, was gesendet werden soll."
+
+msgid "Check, send or export several days at once"
+msgstr "Mehrere Tage auf einmal prüfen, senden oder exportieren"
+
+msgid "Send / export period"
+msgstr "Zeitraum senden / exportieren"
+
+msgid "Until"
+msgstr "Bis"
+
+msgid "this week"
+msgstr "diese Woche"
+
+msgid "next week"
+msgstr "nächste Woche"
+
+msgid "next 4 weeks"
+msgstr "nächste 4 Wochen"
+
+#, python-format
+msgid "At most %(max)s days. Days without plan or with an empty plan are skipped, so their blocks in the playout stay. A day with overlapping items is not sent. \"Check\" sends nothing."
+msgstr "Höchstens %(max)s Tage. Tage ohne Plan oder mit leerem Plan werden übersprungen, ihre Blöcke im Playout bleiben. Ein Tag mit sich überschneidenden Beiträgen wird nicht gesendet. „Prüfen“ sendet nichts."
+
+msgid "Day"
+msgstr "Tag"
+
+msgid "Blocks"
+msgstr "Blöcke"
+
+msgid "Check"
+msgstr "Prüfen"
+
+msgid "Result"
+msgstr "Ergebnis"
+
+msgid "Send"
+msgstr "Senden"

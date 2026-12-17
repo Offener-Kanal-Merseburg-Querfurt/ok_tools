@@ -536,6 +536,9 @@
         <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" width="16" height="16" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: text-bottom;" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"></rect><polyline points="3 7 12 13 21 7"></polyline></svg> {% trans "Programme mail" %}
       </a>
       {% endif %}
+      <button type="button" id="periodSendOpenBtn" class="button" style="margin-left: 8px;" title="{% trans 'Check, send or export several days at once' %}">
+        <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" width="16" height="16" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: text-bottom;" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line><polyline points="9 16 12 13 15 16"></polyline></svg> {% trans "Send / export period" %}
+      </button>
       {% if show_api_docs %}
       <button type="button" onclick="showPlayoutApiModal()" class="button" style="background: var(--ok-brand, #007bff); color: white; margin-left: 8px;">
         <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" width="16" height="16" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: text-bottom;"><path d="M4 11a9 9 0 0 1 9 9"></path><path d="M4 4a16 16 0 0 1 16 16"></path><circle cx="5" cy="19" r="1"></circle></svg> {% trans "API-Dokumentation" %}
@@ -844,6 +847,57 @@
   </div>
 </div>
 
+<div id="periodSendModal" class="modal fade" tabindex="-1" role="dialog" aria-labelledby="periodSendLabel">
+  <div class="modal-dialog modal-xl" role="document">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="periodSendLabel">{% trans "Send / export period" %}</h5>
+        <button type="button" class="btn-close-custom" data-bs-dismiss="modal" aria-label="{% trans 'Close' %}">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="period-send-row">
+          <label for="periodFrom">{% trans "From" %}</label>
+          <input id="periodFrom" type="date" class="form-control period-send-date">
+          <label for="periodTo">{% trans "Until" %}</label>
+          <input id="periodTo" type="date" class="form-control period-send-date">
+          <button type="button" class="button period-quick" data-range="this-week">{% trans "this week" %}</button>
+          <button type="button" class="button period-quick" data-range="next-week">{% trans "next week" %}</button>
+          <button type="button" class="button period-quick" data-range="next-4-weeks">{% trans "next 4 weeks" %}</button>
+        </div>
+        <fieldset class="period-send-row">
+          <legend class="sr-only">{% trans "Actions" %}</legend>
+          <label><input type="checkbox" class="period-action" value="metadata"> {% trans "Send metadata" %}</label>
+          <label><input type="checkbox" class="period-action" value="schedule" checked> {% trans "Send schedule" %}</label>
+          <label><input type="checkbox" class="period-action" value="export"> {% trans "Export JSON" %}</label>
+        </fieldset>
+        <p class="period-send-hint">
+          {% blocktrans with max=period_max_days %}At most {{ max }} days. Days without plan or with an empty plan are skipped, so their blocks in the playout stay. A day with overlapping items is not sent. "Check" sends nothing.{% endblocktrans %}
+        </p>
+        <div id="periodSendStatus" class="period-send-status" role="status" aria-live="polite"></div>
+        <div class="period-send-table-wrap">
+          <table id="periodSendTable" class="table table-sm period-send-table" hidden>
+            <thead>
+              <tr>
+                <th scope="col">{% trans "Day" %}</th>
+                <th scope="col">{% trans "Items" %}</th>
+                <th scope="col">{% trans "Blocks" %}</th>
+                <th scope="col">{% trans "Check" %}</th>
+                <th scope="col">{% trans "Result" %}</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="button" data-bs-dismiss="modal">{% trans "Close" %}</button>
+        <button type="button" id="periodCheckBtn" class="button">{% trans "Check" %}</button>
+        <button type="button" id="periodSendBtn" class="button default" disabled>{% trans "Send" %}</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <div id="planningToastRegion" class="planning-toast-region" aria-live="polite" aria-atomic="true"></div>
 
 {% endblock %}
@@ -869,6 +923,7 @@
     const PLANNING_CSRF_TOKEN = '{{ csrf_token }}';
   </script>
   <script src="{% static_v 'planung/js/calendar_weeks.js' %}"></script>
+  <script src="{% static_v 'planung/js/period_send.js' %}"></script>
 
 
 

@@ -29,6 +29,7 @@ from ok_tools.admin_base import ModelAdmin
 from ok_tools.admin_base import TabularInline
 from ok_tools.admin_secrets import SecretFieldsMixin
 from planung.services import broadcast_blocks
+from planung.services import period_service
 from planung.services.plan_service import _invalidate_planning_cache
 from planung.services.plan_service import enrich_plan_items
 
@@ -290,6 +291,7 @@ class TagesPlanAdmin(ModelAdmin):
             "title": _("Calendar Weeks – Broadcast Planning"),
             "weeks": weeks,
             "weekday_headers": weekday_headers,
+            "period_max_days": period_service.MAX_PERIOD_DAYS,
             "current_week": today.isocalendar()[1],
             "broadcast_blocks": [block.as_dict() for block in blocks],
             "calendar_start": start.isoformat(),

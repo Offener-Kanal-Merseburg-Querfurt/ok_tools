@@ -849,3 +849,82 @@ html.dark .planning-toast { background: #0b0e13; }
   vertical-align: middle;
 }
 #licenseTable .plan-action--contrib:hover { background: var(--plan-surface-2); }
+
+/* Send / export period */
+.period-send-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  margin: 0 0 0.75rem;
+  border: 0;
+  padding: 0;
+}
+
+.period-send-row label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0;
+}
+
+.period-send-date {
+  width: auto;
+}
+
+.period-send-hint {
+  color: var(--plan-muted);
+  font-size: 0.85rem;
+}
+
+.period-send-status {
+  font-weight: 600;
+  margin-bottom: 0.5rem;
+}
+
+.period-send-status--error {
+  color: #b91c1c;
+}
+
+.period-send-table-wrap {
+  max-height: 55vh;
+  overflow: auto;
+}
+
+.period-send-table td {
+  vertical-align: top;
+}
+
+.period-send-table td:first-child {
+  white-space: nowrap;
+}
+
+.period-send-message {
+  color: #b91c1c;
+  font-size: 0.8rem;
+}
+
+.period-send-duration {
+  color: #b45309;
+  font-size: 0.8rem;
+}
+
+.period-day--skipped td {
+  color: var(--plan-muted);
+}
+
+.period-day--overlap td,
+.period-day--failed td {
+  background-color: #fee2e2;
+}
+
+.period-day--sent td.period-send-result {
+  color: #15803d;
+}
+
+html.dark .period-send-status--error,
+html.dark .period-send-message { color: #fca5a5; }
+html.dark .period-send-duration { color: #fbbf24; }
+html.dark .period-day--overlap td,
+html.dark .period-day--failed td { background-color: rgba(239, 68, 68, .18); }
+html.dark .period-day--sent td.period-send-result { color: #86efac; }

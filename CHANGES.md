@@ -1,3 +1,13 @@
+2026-12-17 (Version 4.99.0)
+==========================
+
+Unterbrechung: Web-Oberfläche ~1 Min
+Datenbank: keine Änderung
+
+* **planung: send or export a period** – new button *Zeitraum senden / exportieren* at the top of *Kalenderwochen*, next to *Programm-Mail*. Choose from/to (default today to 7 days ahead, quick buttons this week, next week, next 4 weeks; at most 62 days) and what to do: send metadata, send schedule, export JSON (one file `tagesplaene_<from>_<to>.json` with every day that has a plan, each day as in the day plan's export).
+  * *Prüfen* sends nothing and lists each day with weekday, number of items, blocks and status: ready, skipped (no plan or empty plan), overlap (the same message as when sending a day; such a day's schedule is not sent), plus changed file durations as a note.
+  * *Senden* sends the days one after the other with the same services as the buttons in the day plan and shows the result per day (blocks created/updated, created, not taken, blocks not taken with the reason, errors). Days without plan or with an empty plan are always skipped, so their blocks in Ondea stay (sending an empty day from the day plan still deletes them). A day that fails does not stop the others.
+
 2026-12-17 (Version 4.98.2)
 ==========================
 

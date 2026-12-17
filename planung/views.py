@@ -16,6 +16,7 @@ from licenses.models import License
 from planung.services.anchor_render_service import _placeholder_video
 from planung.services.anchor_render_service import get_anchor_job_status
 from planung.services.anchor_render_service import render_anchor_preview
+from planung.services import period_service
 from planung.services.plan_service import delete_day_plan
 from planung.services.plan_service import enrich_plan_items
 from planung.services.plan_service import \
@@ -415,13 +416,62 @@ def export_day_plan(request, iso_date):
     except TagesPlan.DoesNotExist:
         return JsonResponse({"error": _("No plan for this day")}, status=404)
 
-    return JsonResponse(
-        {
-            "date": str(plan.datum),
-            "comment": plan.kommentar or "",
-            "plan": plan.json_plan,
-        }
+    return JsonResponse(period_service.day_export(plan))
+
+
+def _period_days(params):
+    """Return the days of the period in from/to, or a 400 response."""
+    try:
+        return period_service.parse_period(
+            parse_date(params.get("from") or ""), parse_date(params.get("to") or ""),
+        ), None
+    except (period_service.PeriodError, ValueError) as exc:
+        return None, JsonResponse({"error": str(exc)}, status=400)
+
+
+@require_GET
+@staff_member_required
+def period_check(request):
+    """Dry run for a period: what sending each day would do; nothing is sent."""
+    days, error = _period_days(request.GET)
+    if error:
+        return error
+    return JsonResponse({"days": period_service.check_period(days)})
+
+
+@require_POST
+@staff_member_required
+def period_send_day(request):
+    """Send one day of a period with the day plan's services.
+
+    The calendar calls this day by day, so every request is as short as the
+    day plan's own buttons and the progress shows per day.
+    """
+    try:
+        data = json.loads(request.body)
+    except ValueError:
+        return JsonResponse({"error": _("Invalid request")}, status=400)
+    date_obj = parse_date(data.get("date") or "")
+    if not date_obj:
+        return JsonResponse({"error": _("Invalid date")}, status=400)
+    actions = [action for action in data.get("actions") or [] if action in period_service.SEND_ACTIONS]
+    if not actions:
+        return JsonResponse({"error": _("Choose what to send.")}, status=400)
+    return JsonResponse(period_service.send_day(date_obj, actions))
+
+
+@require_GET
+@staff_member_required
+def period_export(request):
+    """Download the day plans of a period as one JSON file (days like the day export)."""
+    days, error = _period_days(request.GET)
+    if error:
+        return error
+    response = JsonResponse(period_service.export_period(days), json_dumps_params={"ensure_ascii": False, "indent": 2})
+    response["Content-Disposition"] = (
+        f'attachment; filename="tagesplaene_{days[0].isoformat()}_{days[-1].isoformat()}.json"'
     )
+    return response
 
 
 def calendar_weeks_view(request):
@@ -461,13 +511,7 @@ def send_playout_metadata(request):
 
         items = plan.json_plan.get("items", [])
         result = send_playout_import(items)
-        return JsonResponse({
-            "configured": result.configured,
-            "sent": result.sent,
-            "matched": result.matched,
-            "unmatched": result.unmatched,
-            "error": result.error,
-        })
+        return JsonResponse(period_service.import_result_dict(result))
     except Exception as e:
         logger.exception("Failed to send playout metadata")
         return JsonResponse({"error": str(e)}, status=500)
@@ -498,17 +542,7 @@ def send_playout_schedule(request):
             draft=draft,
             planned=planned,
         )
-        return JsonResponse({
-            "configured": result.configured,
-            "sent": result.sent,
-            "created": result.created,
-            "placeholders_created": result.placeholders_created,
-            "rejected": result.rejected,
-            "issues": result.issues,
-            "blocks": result.blocks,
-            "overlaps": result.overlaps,
-            "error": result.error,
-        })
+        return JsonResponse(period_service.schedule_result_dict(result))
     except Exception as e:
         logger.exception("Failed to send playout schedule")
         return JsonResponse({"error": str(e)}, status=500)

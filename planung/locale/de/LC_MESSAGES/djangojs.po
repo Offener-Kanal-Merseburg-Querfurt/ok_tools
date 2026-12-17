@@ -457,3 +457,43 @@ msgstr "Diese Beiträge überschneiden sich, der Tag kann nicht gespeichert werd
 
 msgid "Duration changed: %(saved)s → %(actual)s (new file %(file)s)"
 msgstr "Dauer geändert: %(saved)s → %(actual)s (neue Datei %(file)s)"
+
+#, python-format
+msgid "%(days)s days: %(send)s with a plan, %(skipped)s skipped, %(overlaps)s with overlaps. Nothing has been sent."
+msgstr "%(days)s Tage: %(send)s mit Plan, %(skipped)s übersprungen, %(overlaps)s mit Überschneidungen. Noch wurde nichts gesendet."
+
+msgid "Checking…"
+msgstr "Wird geprüft …"
+
+msgid "Choose what to send or export."
+msgstr "Bitte auswählen, was gesendet oder exportiert werden soll."
+
+#, python-format
+msgid "Done: %(done)s days sent, %(failed)s with problems."
+msgstr "Fertig: %(done)s Tage gesendet, %(failed)s mit Problemen."
+
+msgid "JSON export started."
+msgstr "JSON-Export gestartet."
+
+msgid "Metadata not sent: "
+msgstr "Metadaten nicht gesendet: "
+
+#, python-format
+msgid "Metadata sent: %(sent)s, matched: %(matched)s"
+msgstr "Metadaten gesendet: %(sent)s, zugeordnet: %(matched)s"
+
+msgid "Request failed."
+msgstr "Anfrage fehlgeschlagen."
+
+msgid "Schedule not sent: "
+msgstr "Sendeplan nicht gesendet: "
+
+msgid "Schedule sent."
+msgstr "Sendeplan gesendet."
+
+#, python-format
+msgid "Sending day %(n)s of %(total)s (%(day)s)…"
+msgstr "Sende Tag %(n)s von %(total)s (%(day)s) …"
+
+msgid "The check failed."
+msgstr "Die Prüfung ist fehlgeschlagen."

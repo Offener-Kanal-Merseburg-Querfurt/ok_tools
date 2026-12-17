@@ -404,6 +404,19 @@ rot; von Hand gesetzte Zeiten bleiben. Speichern übernimmt die neue Länge.
 unter der Liste steht, welcher Beitrag in welchen hineinläuft und ob die Datei
 länger ist als im Plan.
 
+**Zeitraum senden / exportieren.** Der Knopf oben im Kalender (neben
+*Programm-Mail*) sendet oder exportiert mehrere Tage auf einmal, höchstens 62.
+Von/Bis wählen (Vorgabe: heute bis in 7 Tagen; Knöpfe *diese Woche*,
+*nächste Woche*, *nächste 4 Wochen*), dann ankreuzen: *Metadaten senden*,
+*Sendeplan senden*, *JSON exportieren* (eine Datei mit allen Tagen, jeder Tag
+wie beim Export im Tagesplan). *Prüfen* sendet nichts und zeigt je Tag die
+Beiträge, die Blöcke und ob der Tag bereit ist. Tage ohne Plan oder mit leerem
+Plan werden übersprungen, damit ihre Blöcke im Playout bleiben (im Tagesplan
+löscht das Senden eines leeren Tages die Blöcke). Ein Tag mit Überschneidung
+wird nicht gesendet, geänderte Dateilängen stehen als Hinweis dabei. *Senden*
+schickt die Tage nacheinander genauso wie die Knöpfe im Tagesplan und zeigt je
+Tag das Ergebnis; schlägt ein Tag fehl, gehen die übrigen trotzdem raus.
+
 | Feld | Wirkung |
 |---|---|
 | Playout-Import-URL, API-Schlüssel, Zeitüberschreitung | Adresse und Schlüssel des Playout-Servers für die Video-Angaben. |
