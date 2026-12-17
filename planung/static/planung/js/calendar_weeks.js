@@ -2007,7 +2007,68 @@
       });
     }
 
+    // Result of the last schedule push: what the playout did with the day's
+    // block and every programme it did not take, so the operator can fix them.
+    // Stays visible (a toast is gone after a few seconds) until the modal opens again.
+    function showPlayoutScheduleResult(response) {
+      var $box = $('#playoutScheduleResult');
+      $box.empty().removeClass('playout-schedule-result--error');
+      if (!response) {
+        $box.prop('hidden', true);
+        return;
+      }
+      if (response.error) {
+        $box.addClass('playout-schedule-result--error')
+          .append($('<div>').text(gettext('Playout schedule failed: ') + response.error))
+          .prop('hidden', false);
+        return;
+      }
+      var parts = [];
+      (response.blocks || []).forEach(function (block) {
+        if (block.action_label) {
+          parts.push(block.action_label);
+        }
+      });
+      if (response.created !== undefined && response.created !== null) {
+        parts.push(gettext('Created: ') + response.created);
+      }
+      if (Number(response.placeholders_created || 0) > 0) {
+        parts.push(gettext('Placeholders: ') + response.placeholders_created);
+      }
+      if (Number(response.rejected || 0) > 0) {
+        parts.push(gettext('Not taken: ') + response.rejected);
+      }
+      $box.append($('<div class="playout-schedule-result__summary">')
+        .text(gettext('Playout schedule sent.') + (parts.length ? ' ' + parts.join(' · ') : '')));
+      var issues = response.issues || [];
+      if (issues.length) {
+        $box.addClass('playout-schedule-result--error');
+        var $list = $('<ul class="playout-schedule-result__issues">');
+        issues.forEach(function (issue) {
+          var label = [];
+          if (issue.position !== null && issue.position !== undefined) {
+            label.push('#' + issue.position);
+          }
+          if (issue.start) {
+            label.push(issue.start.substring(0, 5));
+          }
+          if (issue.media_id) {
+            label.push(issue.media_id);
+          }
+          label.push(issue.title || issue.filename || gettext('(no title)'));
+          var text = label.join(' · ') + ': ' + (issue.reason_label || issue.reason || '');
+          if (issue.detail) {
+            text += ' (' + issue.detail + ')';
+          }
+          $list.append($('<li>').text(text));
+        });
+        $box.append($list);
+      }
+      $box.prop('hidden', false);
+    }
+
     $('#dayPlanModal').on('shown.bs.modal', checkDayPlanStatus);
+    $('#dayPlanModal').on('shown.bs.modal', function () { showPlayoutScheduleResult(null); });
 
     $('#sendMetadataBtn').on('click', function () {
       var iso = $('#dayPlanModal').data('iso-date');
@@ -2056,17 +2117,21 @@
         data: JSON.stringify({ date: iso }),
         beforeSend: addCsrfHeader,
         success: function (response) {
+          showPlayoutScheduleResult(response);
           if (response.error) {
             notify(gettext('Playout schedule failed: ') + response.error, 'error');
+          } else if ((response.issues || []).length > 0) {
+            notify(gettext('Playout schedule sent, but some programmes were not taken.'), 'error');
           } else if (Number(response.placeholders_created || 0) > 0) {
             notify(gettext('Playout schedule sent. Placeholders: ') + response.placeholders_created, 'success');
-          } else if (response.created !== undefined) {
+          } else if (response.created !== undefined && response.created !== null) {
             notify(gettext('Playout schedule sent. Created: ') + response.created, 'success');
           } else {
             notify(gettext('Playout schedule sent.'), 'success');
           }
         },
         error: function (xhr) {
+          showPlayoutScheduleResult(null);
           notify(gettext('Playout schedule request failed.'), 'error');
         },
         complete: function () {

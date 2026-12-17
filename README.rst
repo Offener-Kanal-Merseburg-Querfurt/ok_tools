@@ -4,8 +4,8 @@ ok_tools
 
 A universal set of tools to support administrative tasks for community media organizations. Originally developed for the Offener Kanal system of Medienanstalt Sachsen-Anhalt, now configurable for any organization.
 
-**Current Version**: 4.96.1
-**Last Updated**: 16 December 2026
+**Current Version**: 4.97.0
+**Last Updated**: 17 December 2026
 
 Features
 ========
@@ -81,7 +81,7 @@ Features
   - JSON-based plan storage with comments
   - Optional playout metadata import: sends planned media metadata by filename to an external playout endpoint configured in the Planning Configuration admin UI when a plan is marked planned
   - Optional periodic playout check for files that exist in playout but are still missing metadata
-  - Optional playout schedule import and DRF-token-protected playout API endpoints for external playout integrations
+  - Optional playout schedule import and DRF-token-protected playout API endpoints for external playout integrations; the day plan is sent as one block (`oktools-plan-<date>`, from the first to the last planned item), sending again replaces it, an empty day removes it, and items the playout did not take are listed with their reason in the day plan
   - Optional anchor renderer integration for planned days: waits for playout copy readiness, queues preview rendering asynchronously, exposes task status polling, and names the output file from a configurable pattern
   - Anchor placeholder rules support ``live``, ``title_prefix``, and ``title_contains`` / ``contains`` matching for configurable fallback videos
 

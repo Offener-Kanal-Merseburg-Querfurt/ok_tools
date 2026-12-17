@@ -360,6 +360,27 @@
   margin-bottom: 0.6rem;
 }
 
+.playout-schedule-result {
+  border: 1px solid #16a34a;
+  background: #f0fdf4;
+  color: #14532d;
+  border-radius: 6px;
+  padding: 0.5rem 0.65rem;
+  font-size: 0.88rem;
+  margin-bottom: 0.6rem;
+}
+
+.playout-schedule-result--error {
+  border-color: #dc2626;
+  background: #fef2f2;
+  color: #7f1d1d;
+}
+
+.playout-schedule-result__issues {
+  margin: 0.35rem 0 0;
+  padding-left: 1.2rem;
+}
+
 .planning-input-error {
   border-color: #dc2626 !important;
   box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.2);
@@ -622,6 +643,8 @@ html.dark .planning-stat-card { box-shadow: none; }
 html.dark .summary-chip--warning { background: rgba(234, 179, 8, .16); border-color: #ca8a04; color: #fde68a; }
 html.dark .summary-chip--danger { background: rgba(239, 68, 68, .16); border-color: #dc2626; color: #fecaca; }
 html.dark .planning-inline-notice { background: rgba(245, 158, 11, .14); border-color: #d97706; color: #fed7aa; }
+html.dark .playout-schedule-result { background: rgba(22, 163, 74, .14); border-color: #16a34a; color: #bbf7d0; }
+html.dark .playout-schedule-result--error { background: rgba(239, 68, 68, .14); border-color: #dc2626; color: #fecaca; }
 html.dark #licenseTable tbody .gap-row-small,
 html.dark #licenseTable tbody .gap-row-small td { background: rgba(59, 130, 246, .14); }
 html.dark #licenseTable tbody .gap-row-large,

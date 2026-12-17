@@ -252,9 +252,10 @@ def test__planung__playout_schedule_endpoint(client, staff_user, license_obj):
         configured=True,
         sent=1,
         created=1,
-        unmatched=[],
-        rejected=[],
+        rejected=0,
         error="",
+        issues=[{"position": 1, "reason": "overlap", "reason_label": "overlap", "title": "Test"}],
+        blocks=[{"external_id": "oktools-plan-2026-02-10", "action": "updated"}],
     )
 
     with patch("planung.views.send_playout_schedule_service", return_value=schedule_result) as mocked_schedule:
@@ -269,6 +270,9 @@ def test__planung__playout_schedule_endpoint(client, staff_user, license_obj):
     body = response.json()
     assert body["configured"] is True
     assert body["created"] == 1
+    assert body["rejected"] == 0
+    assert body["issues"][0]["reason"] == "overlap"
+    assert body["blocks"][0]["action"] == "updated"
 
 
 @pytest.mark.django_db
@@ -299,7 +303,7 @@ def test__planung__playout_payloads_carry_owner_sender(license_obj):
     schedule = build_playout_schedule_payload(date(2026, 2, 10), plan_items, draft=False, planned=True)
     metadata = build_playout_import_items(plan_items)
 
-    assert schedule["items"][0]["sender"] == "OK Dessau"
+    assert schedule["blocks"][0]["items"][0]["sender"] == "OK Dessau"
     assert metadata[0]["sender"] == "OK Dessau"
 
 

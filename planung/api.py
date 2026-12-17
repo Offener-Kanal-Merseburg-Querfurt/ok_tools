@@ -32,7 +32,7 @@ from planung.serializers import _author_name
 from planung.serializers import _duration_seconds
 from planung.serializers import _sender_name
 from planung.services.playout_import_service import \
-    build_playout_schedule_payload
+    build_playout_schedule_items
 from rest_framework import status
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
@@ -371,10 +371,7 @@ class ScheduleListView(APIView):
             plan_items = [
                 item for item in json_plan.get("items", []) if isinstance(item, dict)
             ]
-            payload = build_playout_schedule_payload(
-                plan.datum, plan_items, draft=False, planned=True,
-            )
-            for row in payload["items"]:
+            for row in build_playout_schedule_items(plan_items):
                 items.append(_schedule_item(plan, row))
 
         serializer = ScheduleItemSerializer(items, many=True)

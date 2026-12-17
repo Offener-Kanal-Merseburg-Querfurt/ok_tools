@@ -58,8 +58,8 @@ KAPITEL: Tuple[Kapitel, ...] = (
             'Eigentümer festlegen, Etikett drucken und aufkleben, ausleihen '
             '(geführt oder mit dem Scanner) und zurücknehmen.'
         ),
-        version='4.96.0',
-        stand=date(2026, 12, 16),
+        version='4.97.0',
+        stand=date(2026, 12, 17),
         icon='inventory_2',
         requires=('inventory', 'rental'),
         pfade=(
@@ -84,8 +84,8 @@ KAPITEL: Tuple[Kapitel, ...] = (
             'eine Freigabe veröffentlicht ihn auf Instagram, Facebook und der '
             'Website, jeweils mit eigenem Text.'
         ),
-        version='4.96.0',
-        stand=date(2026, 12, 16),
+        version='4.97.0',
+        stand=date(2026, 12, 17),
         icon='campaign',
         requires=('beitraege',),
         pfade=(
@@ -106,8 +106,8 @@ KAPITEL: Tuple[Kapitel, ...] = (
             'eigenen Zahlen als Bild für Storys und YouTube, erstellt und per '
             'E-Mail verschickt mit zwei Knöpfen; dazu das Jahr des ganzen Kanals.'
         ),
-        version='4.96.0',
-        stand=date(2026, 12, 16),
+        version='4.97.0',
+        stand=date(2026, 12, 17),
         icon='auto_awesome',
         requires=('rueckblick',),
         pfade=(
@@ -122,8 +122,8 @@ KAPITEL: Tuple[Kapitel, ...] = (
             'Feld für Feld, Benachrichtigungen, Stammdaten, periodische Aufgaben '
             'und was nur in der .env eingestellt wird.'
         ),
-        version='4.96.0',
-        stand=date(2026, 12, 16),
+        version='4.97.0',
+        stand=date(2026, 12, 17),
         icon='settings',
         pfade=(
             'ok_tools/admin.py',

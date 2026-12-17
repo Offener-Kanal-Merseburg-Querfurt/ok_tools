@@ -351,8 +351,15 @@ fertig ist.
 
 Kachel *Planungskonfiguration*.
 
-**Playout-Import und Sendeplan.** Die Aktion *Plan!* schickt die Angaben der
-geplanten Videos und den Tagesplan an das Playout.
+**Playout-Import und Sendeplan.** Im Tagesplan schicken die Knöpfe
+*Metadaten senden* und *Sendeplan senden* die Angaben der geplanten Videos und
+den Tagesplan an das Playout. Der Tagesplan geht als ein Block
+„OK-Tools TT.MM.JJJJ“ vom ersten bis zum letzten Beitrag des Tages. Jeder
+Beitrag behält seine Startzeit, Lücken füllt das Playout. Hat kein Beitrag eine
+Startzeit, wird nichts gesendet. Erneutes Senden
+ersetzt den Block des Tages, ein Tagesplan ohne Beiträge löscht ihn im Playout.
+Unter der Liste steht danach, was das Playout übernommen hat und welche Beiträge
+es nicht übernehmen konnte, mit Grund (z. B. Überschneidung, Jugendschutz).
 
 | Feld | Wirkung |
 |---|---|

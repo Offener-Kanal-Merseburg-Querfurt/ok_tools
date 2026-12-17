@@ -500,8 +500,9 @@ def send_playout_schedule(request):
             "sent": result.sent,
             "created": result.created,
             "placeholders_created": result.placeholders_created,
-            "unmatched": result.unmatched,
             "rejected": result.rejected,
+            "issues": result.issues,
+            "blocks": result.blocks,
             "error": result.error,
         })
     except Exception as e:

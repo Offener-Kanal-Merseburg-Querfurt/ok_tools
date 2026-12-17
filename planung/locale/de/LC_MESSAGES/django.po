@@ -1261,19 +1261,19 @@ msgstr "JSON exportieren"
 
 #: templates/admin/planung/calendar_weeks.html:780
 msgid "Send media metadata to playout"
-msgstr ""
+msgstr "Medienmetadaten an Playout senden"
 
 #: templates/admin/planung/calendar_weeks.html:782
 msgid "Send metadata"
-msgstr ""
+msgstr "Metadaten senden"
 
 #: templates/admin/planung/calendar_weeks.html:784
 msgid "Send schedule to playout"
-msgstr ""
+msgstr "Sendeplan an Playout senden"
 
 #: templates/admin/planung/calendar_weeks.html:786
 msgid "Send schedule"
-msgstr ""
+msgstr "Sendeplan senden"
 
 #: templates/admin/planung/calendar_weeks.html:788
 msgid "Render programme preview"
@@ -1536,3 +1536,42 @@ msgstr "Vorschau, wie die Mail aussieht (Tage fett)"
 
 msgid "Not a valid e-mail address: %(entries)s"
 msgstr "Keine gültige E-Mail-Adresse: %(entries)s"
+
+msgid "overlaps another programme in the playout"
+msgstr "überschneidet sich mit einem anderen Beitrag im Playout"
+
+msgid "youth protection does not allow this time"
+msgstr "Jugendschutz erlaubt diese Uhrzeit nicht"
+
+msgid "start time is missing"
+msgstr "Startzeit fehlt"
+
+msgid "duration is missing or zero"
+msgstr "Dauer fehlt oder ist null"
+
+msgid "unknown programme type"
+msgstr "unbekannte Art des Beitrags"
+
+msgid "video without file name"
+msgstr "Video ohne Dateinamen"
+
+msgid "not found in the playout"
+msgstr "im Playout nicht gefunden"
+
+msgid "rejected by the playout"
+msgstr "vom Playout abgelehnt"
+
+msgid "block created"
+msgstr "Block angelegt"
+
+msgid "block updated"
+msgstr "Block aktualisiert"
+
+msgid "block deleted"
+msgstr "Block gelöscht"
+
+msgid "no block to delete"
+msgstr "kein Block zum Löschen"
+
+msgid "No item of the day plan has a start time; the schedule was not sent."
+msgstr "Kein Beitrag im Tagesplan hat eine Startzeit; der Sendeplan wurde nicht gesendet."

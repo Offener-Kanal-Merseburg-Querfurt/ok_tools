@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 from dataclasses import dataclass
+from dataclasses import field
 from datetime import date
 from django.apps import apps
+from django.utils.translation import gettext
+from django.utils.translation import gettext_lazy as _
 from licenses.models import License
 from licenses.models import YouthProtectionCategory
 from planung.models import PlanungConfig
@@ -46,13 +49,48 @@ class PlayoutMissingMediaResult:
 
 @dataclass(frozen=True)
 class PlayoutScheduleResult:
+    """Outcome of sending a day's schedule to the playout."""
+
     configured: bool
     sent: int
     created: int | None
-    unmatched: list[dict[str, str]]
-    rejected: list[dict[str, str]]
     error: str
     placeholders_created: int | None = None
+    rejected: int | None = None
+    # Rows the playout did not take, each with position, reason, reason_label,
+    # detail and what we sent for that position (title, media_id, start).
+    issues: list[dict[str, Any]] = field(default_factory=list)
+    # One entry per block: external_id, block_id, action, action_label,
+    # start_datetime, end_datetime.
+    blocks: list[dict[str, Any]] = field(default_factory=list)
+
+
+DAY_SECONDS = 24 * 3600
+
+# The whole day plan is one block in the playout. Its id has to stay the same
+# for a day, so sending the day again replaces the block instead of adding a
+# second one; the name has to differ between days, because the playout treats
+# blocks with the same name as reruns of each other.
+SCHEDULE_BLOCK_ID_PREFIX = "oktools-plan-"
+SCHEDULE_BLOCK_NAME_PREFIX = "OK-Tools"
+
+ISSUE_REASON_LABELS = {
+    "overlap": _("overlaps another programme in the playout"),
+    "age_rating_violation": _("youth protection does not allow this time"),
+    "missing_start": _("start time is missing"),
+    "invalid_duration": _("duration is missing or zero"),
+    "unsupported_kind": _("unknown programme type"),
+    "missing_filename": _("video without file name"),
+    "unmatched": _("not found in the playout"),
+    "rejected": _("rejected by the playout"),
+}
+
+BLOCK_ACTION_LABELS = {
+    "created": _("block created"),
+    "updated": _("block updated"),
+    "deleted": _("block deleted"),
+    "not_found": _("no block to delete"),
+}
 
 
 def _duration_seconds(video_file: Any, license_obj: License) -> float | None:
@@ -393,13 +431,8 @@ def _placeholder_filename(plan_item: dict[str, Any]) -> str:
     return _first_text(plan_item.get("placeholder_filename"), plan_item.get("filename"))
 
 
-def build_playout_schedule_payload(
-    plan_date: date,
-    plan_items: list[dict[str, Any]],
-    draft: bool,
-    planned: bool,
-) -> dict[str, Any]:
-    """Build the outbound playout schedule payload from a day plan."""
+def build_playout_schedule_items(plan_items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Build the playout schedule rows of a day plan, one per plan row."""
     license_numbers = [item.get("number") for item in plan_items if item.get("number")]
     licenses_by_number: dict[int, License] = {}
     video_files_by_number: dict[int, Any] = {}
@@ -529,16 +562,176 @@ def build_playout_schedule_payload(
 
         schedule_items.append(item)
 
+    return schedule_items
+
+
+def _clock_seconds(value: Any) -> int | None:
+    """Return seconds after midnight for HH:MM[:SS], None when not a time."""
+    text = _start_time(value)
+    parts = text.split(":")
+    if len(parts) != 3:
+        return None
+    try:
+        hours, minutes, seconds = (int(part) for part in parts)
+    except ValueError:
+        return None
+    return hours * 3600 + minutes * 60 + seconds
+
+
+def _seconds_to_clock(seconds: int) -> str:
+    """Format seconds as HH:MM:SS on the clock, wrapping at midnight."""
+    seconds = int(seconds) % DAY_SECONDS
+    return f"{seconds // 3600:02d}:{seconds % 3600 // 60:02d}:{seconds % 60:02d}"
+
+
+class ScheduleWithoutTimesError(ValueError):
+    """The day plan has rows, but none of them has a start time."""
+
+
+def _first_start(schedule_items: list[dict[str, Any]]) -> int | None:
+    """Return the start of the earliest row in seconds after midnight.
+
+    The playout reads a row that starts before the block as one after
+    midnight, so the block must start with the earliest row, and it ends
+    with the last row when no end is sent. Rows are in broadcast order; a
+    clock jump back of more than half a day is after midnight (the planner
+    wraps at 24:00) and cannot be the earliest row.
+    """
+    day_offset = 0
+    previous: int | None = None
+    earliest: int | None = None
+    for item in schedule_items:
+        clock = _clock_seconds(item.get("start"))
+        if clock is None:
+            continue
+        start = clock + day_offset
+        if previous is not None and previous - start > DAY_SECONDS // 2:
+            day_offset += DAY_SECONDS
+            start += DAY_SECONDS
+        previous = start
+        earliest = start if earliest is None else min(earliest, start)
+    return earliest
+
+
+def build_schedule_block(plan_date: date, schedule_items: list[dict[str, Any]]) -> dict[str, Any]:
+    """Wrap the day's schedule rows into the one block sent to the playout.
+
+    The block starts with the earliest row and, without ``end``, ends with
+    the last one; the playout lays out reruns by that length, so a wider
+    window would carry empty hours into every rerun. An empty list removes
+    the block; its start is then not used.
+    """
+    items = []
+    for item in schedule_items:
+        row = dict(item)
+        if not row.get("start"):
+            # Inside a block a row without start follows the previous one.
+            row.pop("start", None)
+        items.append(row)
+
+    start = _first_start(items)
+    if start is None:
+        if items:
+            raise ScheduleWithoutTimesError(
+                gettext("No item of the day plan has a start time; the schedule was not sent.")
+            )
+        start = 0
+    return {
+        "external_id": f"{SCHEDULE_BLOCK_ID_PREFIX}{plan_date.isoformat()}",
+        "name": f"{SCHEDULE_BLOCK_NAME_PREFIX} {plan_date.strftime('%d.%m.%Y')}",
+        "start": _seconds_to_clock(start),
+        "items": items,
+    }
+
+
+def build_playout_schedule_payload(
+    plan_date: date,
+    plan_items: list[dict[str, Any]],
+    draft: bool,
+    planned: bool,
+) -> dict[str, Any]:
+    """Build the outbound playout schedule payload from a day plan.
+
+    The whole day goes as one block from the first to the last programme.
+    Every programme keeps its own start, so pauses between programmes come
+    from the times. An empty plan sends the block with no items, which
+    removes a block sent earlier for that day. Raises
+    ``ScheduleWithoutTimesError`` when rows exist but none has a start.
+    """
+    schedule_items = build_playout_schedule_items(plan_items)
     payload: dict[str, Any] = {
         "date": plan_date.isoformat(),
-        "block_id": None,
         "status": "planned" if planned else "draft",
-        "items": schedule_items,
+        "blocks": [build_schedule_block(plan_date, schedule_items)],
     }
     if not planned and draft:
         payload["status"] = "draft"
 
     return payload
+
+
+def _payload_rows(payload: dict[str, Any]) -> list[dict[str, Any]]:
+    """Return every schedule row of a payload, from its blocks and flat items."""
+    rows = [row for row in payload.get("items") or [] if isinstance(row, dict)]
+    for block in payload.get("blocks") or []:
+        if isinstance(block, dict):
+            rows.extend(row for row in block.get("items") or [] if isinstance(row, dict))
+    return rows
+
+
+def _label(labels: dict[str, Any], key: str) -> str:
+    """Return the translated label for a code, or the code itself."""
+    label = labels.get(key)
+    return str(label) if label is not None else key
+
+
+def _parse_issues(data: dict[str, Any], rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Collect the rows the playout did not take, with what we sent for them.
+
+    Ondea reports them in ``issues``; older playouts sent lists in
+    ``unmatched`` and ``rejected``, which are still accepted.
+    """
+    by_position = {row.get("position"): row for row in rows if row.get("position") is not None}
+    raw: list[tuple[dict[str, Any], str]] = []
+    for key, default_reason in (("issues", ""), ("unmatched", "unmatched"), ("rejected", "rejected")):
+        value = data.get(key)
+        if isinstance(value, list):
+            raw.extend((entry, default_reason) for entry in value if isinstance(entry, dict))
+
+    issues = []
+    for entry, default_reason in raw:
+        position = entry.get("position")
+        sent = by_position.get(position, {})
+        reason = str(entry.get("reason") or default_reason or "rejected")
+        issues.append({
+            "position": position,
+            "reason": reason,
+            "reason_label": _label(ISSUE_REASON_LABELS, reason),
+            "detail": str(entry.get("detail") or ""),
+            "filename": str(entry.get("filename") or sent.get("filename") or ""),
+            "title": str(sent.get("title") or entry.get("title") or ""),
+            "media_id": str(sent.get("media_id") or entry.get("media_id") or ""),
+            "start": str(sent.get("start") or ""),
+        })
+    return issues
+
+
+def _parse_blocks(data: dict[str, Any]) -> list[dict[str, Any]]:
+    """Return the playout's per-block result with a translated action."""
+    blocks = []
+    for entry in data.get("blocks") or []:
+        if not isinstance(entry, dict):
+            continue
+        action = str(entry.get("action") or "")
+        blocks.append({
+            "external_id": entry.get("external_id"),
+            "block_id": entry.get("block_id"),
+            "action": action,
+            "action_label": _label(BLOCK_ACTION_LABELS, action),
+            "start_datetime": entry.get("start_datetime"),
+            "end_datetime": entry.get("end_datetime"),
+        })
+    return blocks
 
 
 def send_playout_schedule(
@@ -554,21 +747,19 @@ def send_playout_schedule(
             configured=False,
             sent=0,
             created=None,
-            unmatched=[],
-            rejected=[],
             error="",
         )
 
-    payload = build_playout_schedule_payload(plan_date, plan_items, draft, planned)
-    if not payload.get("items"):
+    try:
+        payload = build_playout_schedule_payload(plan_date, plan_items, draft, planned)
+    except ScheduleWithoutTimesError as exc:
         return PlayoutScheduleResult(
             configured=True,
             sent=0,
-            created=0,
-            unmatched=[],
-            rejected=[],
-            error="",
+            created=None,
+            error=str(exc),
         )
+    sent = len(_payload_rows(payload))
 
     try:
         response = requests.post(
@@ -586,23 +777,25 @@ def send_playout_schedule(
         logger.exception("Failed to send playout schedule")
         return PlayoutScheduleResult(
             configured=True,
-            sent=len(payload["items"]),
+            sent=sent,
             created=None,
-            unmatched=[],
-            rejected=[],
             error=str(exc),
         )
+    if not isinstance(data, dict):
+        data = {}
 
-    def _str_list(raw: Any) -> list[dict[str, str]]:
-        items = raw if isinstance(raw, list) else []
-        return [i for i in items if isinstance(i, dict)]
+    issues = _parse_issues(data, _payload_rows(payload))
+    rejected = data.get("rejected")
+    if not isinstance(rejected, int) or isinstance(rejected, bool):
+        rejected = len(issues)
 
     return PlayoutScheduleResult(
         configured=True,
-        sent=len(payload["items"]),
+        sent=sent,
         created=data.get("created"),
-        unmatched=_str_list(data.get("unmatched")),
-        rejected=_str_list(data.get("rejected")),
         error="",
         placeholders_created=data.get("placeholders_created"),
+        rejected=rejected,
+        issues=issues,
+        blocks=_parse_blocks(data),
     )

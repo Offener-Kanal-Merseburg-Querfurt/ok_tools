@@ -269,10 +269,8 @@ msgid "Playout schedule failed: "
 msgstr "Playout-Sendeplan fehlgeschlagen: "
 
 #: planung/static/planung/js/calendar_weeks.js:1914
-#, fuzzy
-#| msgid "Playout schedule sent. Created: "
 msgid "Playout schedule sent. Placeholders: "
-msgstr "Playout-Sendeplan gesendet. Erstellt: "
+msgstr "Playout-Sendeplan gesendet. Platzhalter: "
 
 #: planung/static/planung/js/calendar_weeks.js:1916
 msgid "Playout schedule sent. Created: "
@@ -435,3 +433,18 @@ msgstr "Ersetzt durch Freistellung %s"
 
 msgid "Enter: replace · Esc: cancel"
 msgstr "Enter: ersetzen · Esc: abbrechen"
+
+msgid "Playout schedule sent, but some programmes were not taken."
+msgstr "Playout-Sendeplan gesendet, aber einige Beiträge wurden nicht übernommen."
+
+msgid "Created: "
+msgstr "Erstellt: "
+
+msgid "Placeholders: "
+msgstr "Platzhalter: "
+
+msgid "Not taken: "
+msgstr "Nicht übernommen: "
+
+msgid "(no title)"
+msgstr "(ohne Titel)"

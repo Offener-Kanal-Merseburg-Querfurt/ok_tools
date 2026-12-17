@@ -1,3 +1,17 @@
+2026-12-17 (Version 4.97.0)
+==========================
+
+Unterbrechung: Web-Oberfläche ~1 Min
+Datenbank: keine Änderung
+
+* **planung: the day plan goes to the playout as one block**
+  * *Send schedule* sends the day as one block (Sendeplatz) instead of a flat list: id `oktools-plan-YYYY-MM-DD`, name `OK-Tools DD.MM.YYYY`, from the first to the last item of the day (items after midnight count for the next day). Every item keeps its own start time, so pauses come from the times and the playout fills them. A plan whose items all lack a start time is not sent; the day plan says so. Needs Ondea 0.7.83 or later.
+  * Sending a day again replaces its block in the playout instead of adding a second one; a day plan without items now sends the empty block, which removes the day's block there (before, nothing was sent).
+  * Below the item list the day plan shows what the playout did (block created, updated or deleted, items created, placeholders) and every item it did not take, with position, start, number, title and the reason in German (overlap, youth protection, ...). Before, these rows were never shown because the answer was read with the wrong field names.
+  * `GET /api/v1/schedule` (pull API) is unchanged.
+* Fixed: the buttons *Send metadata* and *Send schedule* and the toast "Playout schedule sent. Placeholders" were shown in English or with the wrong German text.
+
+
 2026-12-16 (Version 4.96.1)
 ==========================
 
